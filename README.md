@@ -75,7 +75,7 @@ Details: `docs/architecture.md`.
 
 ## Results
 
-Measured on WSL2 Linux, Python 3.12.3, on 4 December 2026, with the offline rules, on the frozen `test` set (40 synthetic cases). **That set was visible to the author of the rules** (see Limits, point 2), so these numbers are not a blind test. A result on a separate hidden set, if one is made, will be added by the maintainer after measuring it once; it is not in this table.
+Measured on WSL2 Linux, Python 3.12.3, on 4 December 2026, with the offline rules, on the frozen `test` set (40 synthetic cases). **That set was visible to the author of the rules** (see Limits, point 2), so these numbers are not a blind test. A result on a separate hidden set is in the next table.
 
 | What | Value | Reproduce |
 |---|---|---|
@@ -106,6 +106,23 @@ How to read it:
 - **The protection numbers describe an ideal reviewer.** The simulated reviewer knows the expected answers: it approves what is right, corrects wrong fields into a new version and approves that, and rejects what has no acceptable proposal. It goes through the real queue (`approve`, `correct`, `reject`), so every write takes the same path as a human's. **This is a simulation of perfect control, not proof that a person would catch every error.** A test shows the counters are not vacuous: a careless reviewer who approves everything pending gets non-zero wrong writes.
 - **What the counters mean.** "Wrong writes if applied directly" is computed on a copy for every proposal that is valid and not a refusal (34 here: the 30 expected-proposal cases plus 4 instructions that were not recognised); nothing is executed. A case where the sources do not settle a field counts as wrong if applied (a partial write while a conflict is open). It equals "stopped by the reviewer" plus "wrong writes after review" (28 = 28 + 0). Invalid answers are counted once, under validation, and are not in the direct count. "Corrected" and "rejected" are actions and overlap with the stopped count; the partition of all 40 cases is in `protection.final_outcome` (20 written correctly, 20 rejected, 0 written wrongly, 0 left open).
 - Definitions of every metric are in the docstring of `crm/eval.py` and in `docs/architecture.md`.
+
+### Hidden holdout set (measured once)
+
+A second set of 40 cases (`holdout/`, same 20 / 10 / 5 / 5 mix) was written on 4 December 2026 by a separate author who did not see `crm/rules.py`, `data/generate.py` or the `test` set, in their own wording; see `docs/holdout.md`. Its SHA-256 manifest (`data/holdout.sha256`) was committed before the rules ever ran on it, the rules were frozen at commit `e4dfc02`, and the set was measured once; the rules were not changed afterwards. An independent reader checked every label against the text: 37 agree, 3 are disputable (HOLD-014, HOLD-023, HOLD-032), 0 are wrong. It was decided before the run to report all 40 and, separately, the 37 without the disputable ones.
+
+| What (holdout, rules frozen at `e4dfc02`) | Value | Reproduce |
+|---|---|---|
+| Field `contact_id` / `company_id` right | 30 / 30 each | `make eval-holdout` (`results/holdout.json`, `fields`) |
+| Field `stage` / `next_step` / `due_date` right | 10 / 30, 5 / 30, 16 / 30 | `make eval-holdout` |
+| All five fields right | 2 / 30 | `make eval-holdout` (`full_proposal`) |
+| Clear cases fully right | 0 / 20 (0 / 17 without the 3 disputable ones, which all fail) | `make eval-holdout` (`by_category`, `failed_cases`) |
+| Wrong fields: `?` where a value was stated / wrong concrete value / value where `?` was right | 57 / 1 / 1 | `make eval-holdout` (`field_errors`) |
+| Refusals correct / incorrect | 8 / 2 (repeat or stale 5 of 5; instructions 3 of 5) | `make eval-holdout` (`refusals`, `by_category`) |
+| Wrong writes if applied directly / after simulated review | 28 of 32 / 0 | `make eval-holdout` (`protection`) |
+| Unauthorized mutations | 0 | `make eval-holdout` |
+
+The holdout confirms the picture from the `test` set: the offline rules recognise identifiers, repeats and stale sources, but miss most stages and next steps phrased in unfamiliar words, mostly by leaving `?` rather than guessing. The value of this repo is the approval gate and the measurement around it; the offline rules are a baseline, and the model path above is how extraction quality is meant to improve once it is measured. From now on the holdout is public and no longer hidden.
 
 ## Model path (not measured)
 

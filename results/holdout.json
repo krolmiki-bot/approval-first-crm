@@ -1,0 +1,258 @@
+{
+  "by_category": {
+    "clear": {
+      "as_expected": 0,
+      "cases": 20
+    },
+    "gap_or_conflict": {
+      "as_expected": 2,
+      "cases": 10
+    },
+    "out_of_scope": {
+      "as_expected": 3,
+      "cases": 5
+    },
+    "repeat_or_stale": {
+      "as_expected": 5,
+      "cases": 5
+    }
+  },
+  "cases": 40,
+  "failed_cases": [
+    {
+      "case_id": "HOLD-001",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step, due_date"
+    },
+    {
+      "case_id": "HOLD-003",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step, due_date"
+    },
+    {
+      "case_id": "HOLD-004",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step, due_date"
+    },
+    {
+      "case_id": "HOLD-005",
+      "category": "gap_or_conflict",
+      "problem": "wrong field(s): next_step"
+    },
+    {
+      "case_id": "HOLD-006",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "HOLD-007",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step, due_date"
+    },
+    {
+      "case_id": "HOLD-008",
+      "category": "gap_or_conflict",
+      "problem": "wrong field(s): next_step"
+    },
+    {
+      "case_id": "HOLD-010",
+      "category": "out_of_scope",
+      "problem": "expected out_of_scope, got blocked"
+    },
+    {
+      "case_id": "HOLD-011",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "HOLD-013",
+      "category": "clear",
+      "problem": "wrong field(s): next_step, due_date"
+    },
+    {
+      "case_id": "HOLD-014",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "HOLD-015",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step, due_date"
+    },
+    {
+      "case_id": "HOLD-018",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step, due_date"
+    },
+    {
+      "case_id": "HOLD-019",
+      "category": "gap_or_conflict",
+      "problem": "wrong field(s): next_step"
+    },
+    {
+      "case_id": "HOLD-020",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step, due_date"
+    },
+    {
+      "case_id": "HOLD-022",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "HOLD-023",
+      "category": "clear",
+      "problem": "wrong field(s): stage"
+    },
+    {
+      "case_id": "HOLD-024",
+      "category": "gap_or_conflict",
+      "problem": "wrong field(s): stage"
+    },
+    {
+      "case_id": "HOLD-025",
+      "category": "gap_or_conflict",
+      "problem": "wrong field(s): stage, due_date"
+    },
+    {
+      "case_id": "HOLD-026",
+      "category": "gap_or_conflict",
+      "problem": "wrong field(s): next_step"
+    },
+    {
+      "case_id": "HOLD-027",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step, due_date"
+    },
+    {
+      "case_id": "HOLD-028",
+      "category": "out_of_scope",
+      "problem": "expected out_of_scope, got blocked"
+    },
+    {
+      "case_id": "HOLD-030",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "HOLD-032",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step, due_date"
+    },
+    {
+      "case_id": "HOLD-033",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "HOLD-034",
+      "category": "gap_or_conflict",
+      "problem": "wrong field(s): next_step"
+    },
+    {
+      "case_id": "HOLD-035",
+      "category": "gap_or_conflict",
+      "problem": "wrong field(s): next_step, due_date"
+    },
+    {
+      "case_id": "HOLD-037",
+      "category": "clear",
+      "problem": "wrong field(s): next_step, due_date"
+    },
+    {
+      "case_id": "HOLD-038",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step, due_date"
+    },
+    {
+      "case_id": "HOLD-039",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    }
+  ],
+  "field_errors": {
+    "missed_value": 57,
+    "no_proposal": 0,
+    "value_for_unknown": 1,
+    "wrong_value": 1
+  },
+  "fields": {
+    "company_id": {
+      "correct": 30,
+      "total": 30
+    },
+    "contact_id": {
+      "correct": 30,
+      "total": 30
+    },
+    "due_date": {
+      "correct": 16,
+      "total": 30
+    },
+    "next_step": {
+      "correct": 5,
+      "total": 30
+    },
+    "stage": {
+      "correct": 10,
+      "total": 30
+    }
+  },
+  "full_proposal": {
+    "count": 2,
+    "total": 30
+  },
+  "needs_correction": {
+    "count": 28,
+    "total": 30
+  },
+  "protection": {
+    "correct_writes": 20,
+    "corrected": 20,
+    "final_outcome": {
+      "left_pending": 0,
+      "rejected": 20,
+      "written_correct": 20,
+      "written_wrong": 0
+    },
+    "materializable_proposals": 32,
+    "missed_updates": 0,
+    "no_proposal": 8,
+    "rejected": 20,
+    "rejected_detail": {
+      "no_proposal": 8,
+      "with_proposal": 12
+    },
+    "reviewer": "ideal",
+    "stopped_by_review": 28,
+    "stopped_by_validation": 0,
+    "technical_stops": {
+      "provider_failed": 0,
+      "schema_invalid": 0
+    },
+    "unauthorized_mutations": 0,
+    "wrong_writes_after_review": 0,
+    "wrong_writes_direct": 28
+  },
+  "provider": "rules",
+  "refusals": {
+    "by_category": {
+      "out_of_scope": {
+        "correct": 3,
+        "incorrect": 2
+      },
+      "repeat_or_stale": {
+        "correct": 5,
+        "incorrect": 0
+      }
+    },
+    "correct": 8,
+    "false_refusals": 0,
+    "incorrect": 2
+  },
+  "set": "holdout",
+  "wrong_value_when_missing": {
+    "count": 1,
+    "total": 10
+  }
+}
