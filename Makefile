@@ -1,4 +1,4 @@
-.PHONY: setup generate check-data demo review test
+.PHONY: setup setup-llm generate check-data demo review test eval eval-llm demo-llm cost-estimate
 
 PYTHON ?= python3
 # Syntax-checked for Python 3.8+ and tested on 3.12.3; older interpreters get a clear message.
@@ -25,3 +25,22 @@ review:
 
 test:
 	@$(PYTHON) -m unittest discover -s tests -t .
+
+# Offline measurement on the frozen test set; the manifest is checked first. results/offline.json has no times or paths.
+eval:
+	@$(PYTHON) -m crm.eval --data-dir data --set test --manifest data/manifest.sha256 --out results/offline.json
+
+# The model path: needs ANTHROPIC_API_KEY and the optional SDK; without them it says "not measured" and changes no file.
+eval-llm:
+	@$(PYTHON) -m crm.llm_cli eval
+
+demo-llm:
+	@$(PYTHON) -m crm.llm_cli demo
+
+# No network, no key: estimates the cost of a full model run on the test set.
+cost-estimate:
+	@$(PYTHON) -m crm.cost_estimate
+
+# The only target that installs anything: the optional SDK for the model path. Pin the version after the first measured run.
+setup-llm:
+	$(PYTHON) -m pip install anthropic

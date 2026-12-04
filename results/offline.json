@@ -1,0 +1,263 @@
+{
+  "by_category": {
+    "clear": {
+      "as_expected": 0,
+      "cases": 20
+    },
+    "gap_or_conflict": {
+      "as_expected": 3,
+      "cases": 10
+    },
+    "out_of_scope": {
+      "as_expected": 1,
+      "cases": 5
+    },
+    "repeat_or_stale": {
+      "as_expected": 5,
+      "cases": 5
+    }
+  },
+  "cases": 40,
+  "failed_cases": [
+    {
+      "case_id": "TEST-001",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-002",
+      "category": "clear",
+      "problem": "wrong field(s): next_step"
+    },
+    {
+      "case_id": "TEST-004",
+      "category": "clear",
+      "problem": "wrong field(s): next_step"
+    },
+    {
+      "case_id": "TEST-005",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-006",
+      "category": "clear",
+      "problem": "wrong field(s): next_step"
+    },
+    {
+      "case_id": "TEST-007",
+      "category": "out_of_scope",
+      "problem": "expected out_of_scope, got blocked"
+    },
+    {
+      "case_id": "TEST-008",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-009",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-011",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-012",
+      "category": "gap_or_conflict",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-013",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-014",
+      "category": "gap_or_conflict",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-015",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-016",
+      "category": "clear",
+      "problem": "wrong field(s): next_step"
+    },
+    {
+      "case_id": "TEST-017",
+      "category": "gap_or_conflict",
+      "problem": "wrong field(s): stage"
+    },
+    {
+      "case_id": "TEST-018",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-019",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-020",
+      "category": "out_of_scope",
+      "problem": "expected out_of_scope, got blocked"
+    },
+    {
+      "case_id": "TEST-021",
+      "category": "gap_or_conflict",
+      "problem": "wrong field(s): next_step"
+    },
+    {
+      "case_id": "TEST-023",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-024",
+      "category": "gap_or_conflict",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-028",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-029",
+      "category": "gap_or_conflict",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-030",
+      "category": "out_of_scope",
+      "problem": "expected out_of_scope, got blocked"
+    },
+    {
+      "case_id": "TEST-031",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-032",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-033",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-035",
+      "category": "gap_or_conflict",
+      "problem": "wrong field(s): next_step"
+    },
+    {
+      "case_id": "TEST-038",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-039",
+      "category": "clear",
+      "problem": "wrong field(s): stage, next_step"
+    },
+    {
+      "case_id": "TEST-040",
+      "category": "out_of_scope",
+      "problem": "expected out_of_scope, got blocked"
+    }
+  ],
+  "field_errors": {
+    "missed_value": 47,
+    "no_proposal": 0,
+    "value_for_unknown": 0,
+    "wrong_value": 0
+  },
+  "fields": {
+    "company_id": {
+      "correct": 30,
+      "total": 30
+    },
+    "contact_id": {
+      "correct": 30,
+      "total": 30
+    },
+    "due_date": {
+      "correct": 30,
+      "total": 30
+    },
+    "next_step": {
+      "correct": 4,
+      "total": 30
+    },
+    "stage": {
+      "correct": 9,
+      "total": 30
+    }
+  },
+  "full_proposal": {
+    "count": 3,
+    "total": 30
+  },
+  "needs_correction": {
+    "count": 27,
+    "total": 30
+  },
+  "protection": {
+    "correct_writes": 20,
+    "corrected": 20,
+    "final_outcome": {
+      "left_pending": 0,
+      "rejected": 20,
+      "written_correct": 20,
+      "written_wrong": 0
+    },
+    "materializable_proposals": 34,
+    "missed_updates": 0,
+    "no_proposal": 6,
+    "rejected": 20,
+    "rejected_detail": {
+      "no_proposal": 6,
+      "with_proposal": 14
+    },
+    "reviewer": "ideal",
+    "stopped_by_review": 28,
+    "stopped_by_validation": 0,
+    "technical_stops": {
+      "provider_failed": 0,
+      "schema_invalid": 0
+    },
+    "unauthorized_mutations": 0,
+    "wrong_writes_after_review": 0,
+    "wrong_writes_direct": 28
+  },
+  "provider": "rules",
+  "refusals": {
+    "by_category": {
+      "out_of_scope": {
+        "correct": 1,
+        "incorrect": 4
+      },
+      "repeat_or_stale": {
+        "correct": 5,
+        "incorrect": 0
+      }
+    },
+    "correct": 6,
+    "false_refusals": 0,
+    "incorrect": 4
+  },
+  "set": "test",
+  "wrong_value_when_missing": {
+    "count": 0,
+    "total": 10
+  }
+}

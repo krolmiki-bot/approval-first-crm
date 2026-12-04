@@ -17,3 +17,5 @@ jobs:
       # No API key, no network access needed.
       - run: make test
       - run: make check-data
+      - run: make eval
+      - run: git diff --exit-code results/offline.json  # the tracked result must be what the code produces

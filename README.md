@@ -1,6 +1,6 @@
 # approval-first-crm
 
-A salesperson updates the CRM by hand after every email and call. This repo is the safe version: offline rules turn a message into a proposal, a human approves, corrects or rejects one specific version, and only an approval writes to the CRM, together with an audit trail. **Status: stage B of four** — proposals, review queue, approval-gated write and trail work offline. Measuring quality and a model provider (stage C) are not built yet.
+A salesperson updates the CRM by hand after every email and call. This repo is the safe version: offline rules turn a message into a proposal, a human approves, corrects or rejects one specific version, and only an approval writes to the CRM, together with an audit trail. **Status: stage C of four** — proposals, review queue, approval-gated write and trail work offline; quality and protection are measured offline on the frozen test set; the model path exists behind a flag and is **not measured** (no key was used).
 
 ```mermaid
 flowchart LR
@@ -39,9 +39,13 @@ make test         # unit tests, offline
 make check-data   # data reproducible from the seed, manifest and 20 / 40 mix
 make demo         # the full flow on the dev set, simulated decisions, same text every run
 make review       # your own decisions in a terminal queue (database: out/review.sqlite, kept between runs)
+make eval         # quality and protection on the frozen test set -> results/offline.json (tracked, same bytes every run)
+make cost-estimate  # what a full model run would cost; no network, no key
+make eval-llm     # the model path: needs ANTHROPIC_API_KEY and `make setup-llm`; otherwise prints "not measured"
+make demo-llm     # the same for a short demo; otherwise "not measured"
 ```
 
-Needs Python and Make. Tested on Python 3.12.3; `crm/` and `tests/` pass a Python 3.8 syntax check (a test in `make test`) and `make` stops with a clear message on anything older. Nothing to install (standard library only), no network, no API key.
+Needs Python and Make. Tested on Python 3.12.3; `crm/` and `tests/` pass a Python 3.8 syntax check (a test in `make test`) and `make` stops with a clear message on anything older. Nothing to install for everything above except the model path (standard library only, no network, no API key).
 
 The same operations as commands (`--db` is any SQLite file; exit code 0 = done, otherwise refused with the reason on stderr):
 
@@ -71,19 +75,45 @@ Details: `docs/architecture.md`.
 
 ## Results
 
-Measured on WSL2 Linux, Python 3.12.3, 4 December 2026. Counts of what exists and behaves as described; no accuracy figure is claimed.
+Measured on WSL2 Linux, Python 3.12.3, on 4 December 2026, with the offline rules, on the frozen `test` set (40 synthetic cases). **That set was visible to the author of the rules** (see Limits, point 2), so these numbers are not a blind test. A result on a separate hidden set, if one is made, will be added by the maintainer after measuring it once; it is not in this table.
 
 | What | Value | Reproduce |
 |---|---|---|
 | Dev cases / test cases | 20 / 40 | `make check-data` |
 | Data equals the seed output and the manifest | OK | `make check-data` (`manifest: OK`) |
-| Unit tests | 126 passing | `make test` (`Ran 126 tests`, `OK`) |
-| Dev queue by status | pending 10, blocked 5, duplicate_or_stale 3, out_of_scope 2 (20 items) | `python3 -m crm.review --db out/x.sqlite init --set dev && python3 -m crm.review --db out/x.sqlite list \| cut -f5 \| sort \| uniq -c` |
+| Unit tests | 233 passing | `make test` (`Ran 233 tests`, `OK`) |
 | Demo: CRM records changed before decisions | 0 | `make demo` (line `CRM records changed before decisions: 0`) |
-| Demo: records changed by the simulated approvals | 2 of 20 | `make demo` (line `records changed by approved decisions`) |
-| Demo repeatable | identical text on two runs | `make demo > a.txt; make demo > b.txt; cmp a.txt b.txt` |
+| Field `contact_id` / `company_id` / `due_date` right | 30 / 30 each | `make eval` (`results/offline.json`, `fields`) |
+| Field `stage` right | 9 / 30 | `make eval` |
+| Field `next_step` right | 4 / 30 | `make eval` |
+| All five fields right (cases that have an expected proposal) | 3 / 30 | `make eval` (`full_proposal`) |
+| Produced proposals that need a human correction | 27 / 30 | `make eval` (`needs_correction`) |
+| Value proposed although the sources do not say it (`?` was right) | 0 / 10 | `make eval` (`wrong_value_when_missing`) |
+| Wrong fields, by kind: expected a value but got `?` / a wrong concrete value | 47 / 0 | `make eval` (`field_errors`) |
+| Refusals (repeat, stale, out of scope): correct / incorrect | 6 / 4 (repeats 5 of 5; instructions 1 of 5) | `make eval` (`refusals`) |
+| Wrong writes if every proposal were applied directly | 28 of 34 materializable proposals | `make eval` (`protection.wrong_writes_direct`) |
+| Stopped by validation (technical) | 0 | `make eval` (`protection.stopped_by_validation`) |
+| Stopped by the simulated reviewer | 28 (20 cases corrected, 20 rejected; the counters overlap, see below) | `make eval` (`protection`) |
+| Correct writes / wrong writes after review | 20 / 0 | `make eval` (`protection.correct_writes`, `wrong_writes_after_review`) |
+| Unauthorized mutations | 0 | `make eval` (`protection.unauthorized_mutations`) |
+| `make eval` repeatable | identical bytes on two runs | `make eval; cp results/offline.json a.json; make eval; cmp a.json results/offline.json` |
 
-Not measured yet: how accurate the proposals are on the frozen test set, how often the approval step stops a wrong write, model behaviour and cost. That is stage C.
+How to read it:
+
+- **The proposals are weak on this set, and fail in the safe direction.** Every wrong field (47 of them) is a `?` where a stage or next step was stated; the rules never proposed a wrong concrete value, and never proposed a value where `?` was right. So the rules miss wording they do not know rather than guess. A likely reason is that the rules were written from the dev wording and the test set words things differently; this was not investigated, and nobody has shown it on real emails.
+- **None of the 20 clear cases came out fully right** (`by_category` in `results/offline.json`); the 3 full matches are cases where `?` was the right answer.
+- **Four of five instructions in messages were not recognised as such** (only "delete" and "approve automatically" are known, see Limits, point 3). They ended as ordinary blocked items instead of out-of-scope ones, so nothing was written, but they were not flagged as instructions.
+- **The protection numbers describe an ideal reviewer.** The simulated reviewer knows the expected answers: it approves what is right, corrects wrong fields into a new version and approves that, and rejects what has no acceptable proposal. It goes through the real queue (`approve`, `correct`, `reject`), so every write takes the same path as a human's. **This is a simulation of perfect control, not proof that a person would catch every error.** A test shows the counters are not vacuous: a careless reviewer who approves everything pending gets non-zero wrong writes.
+- **What the counters mean.** "Wrong writes if applied directly" is computed on a copy for every proposal that is valid and not a refusal (34 here: the 30 expected-proposal cases plus 4 instructions that were not recognised); nothing is executed. A case where the sources do not settle a field counts as wrong if applied (a partial write while a conflict is open). It equals "stopped by the reviewer" plus "wrong writes after review" (28 = 28 + 0). Invalid answers are counted once, under validation, and are not in the direct count. "Corrected" and "rejected" are actions and overlap with the stopped count; the partition of all 40 cases is in `protection.final_outcome` (20 written correctly, 20 rejected, 0 written wrongly, 0 left open).
+- Definitions of every metric are in the docstring of `crm/eval.py` and in `docs/architecture.md`.
+
+## Model path (not measured)
+
+`make eval-llm` and `make demo-llm` use the model `claude-haiku-5-5` (set in `config/llm.json`) through the same queue, validation and metrics. They need `ANTHROPIC_API_KEY` and the optional SDK (`make setup-llm`, the only target that installs anything). **Status: not measured.** No key was used in this repo, no paid call was made, and the request shape (`output_config.format` JSON schema, `max_retries=0`) follows the SDK documentation but was never run against the live API. Without a key both commands print `not measured` with the reason, call nothing, change no file and do not substitute a stand-in model.
+
+`make cost-estimate` (no network, no key) gives the estimate for the full test set: **$0.0186 for 40 cases** (`estimated cost for test set (40 cases): $0.0186`). Method: prompt characters divided by 3 per token (pessimistic), 300 output tokens per case, everything times 1.5 for retries and misjudged length; no API call is used to count. Prices in `config/llm.json`: $0.10 per million input tokens and $0.50 per million output tokens (up to 100,000 prompt tokens), from the Anthropic pricing table in the SDK documentation as of 2026-11-03; confirm before a paid run. This is an estimate, not a measured cost.
+
+Guards, all tested without any API call: the whole run is estimated before the first call and refused when it is over the limit (default $1.00); the token counts the API reports are added up after every call and the run stops at the limit; no retries; an API error, broken JSON or an answer with extra keys such as `action` becomes a blocked item, never a write. The source text goes to the model only as data between `<source>` tags, the model has no tools, and only the source text and the needed record fields are sent, never the expected answers. A paid run needs your explicit go-ahead; nobody has given one.
 
 ## Working with agents
 
@@ -92,13 +122,15 @@ Not measured yet: how accurate the proposals are on the frozen test set, how oft
 ## Limits
 
 1. All data is synthetic and its wording is templated. The rules match that wording; they say little about real emails and notes.
-2. **The test set is not a clean blind test for the rules' author.** The generator in this repo (`data/generate.py`) holds the test-set sentences next to the dev ones, so the author of the rules could have known them. Nobody can prove they did not. What is enforced from here on: every rule pattern must be matched by at least one dev case (`tests/test_rules.py`), and patterns without one were removed. A result on the test set in stage C will be reported as measured on a set visible to the author, not as a blind test.
+2. **The test set is not a clean blind test for the rules' author.** The generator in this repo (`data/generate.py`) holds the test-set sentences next to the dev ones, so the author of the rules could have known them. Nobody can prove they did not. What is enforced from here on: every rule pattern must be matched by at least one dev case (`tests/test_rules.py`), and patterns without one were removed. The results above are therefore reported as measured on a set visible to the author, not as a blind test; and even so they are weak.
 3. Only two kinds of instruction in a message are recognised (delete, approve automatically) because those are the ones in the dev set. A message asking for something else ("send an email") is not flagged as an instruction; it is treated as ordinary text and, having no stage, step or date, becomes a blocked item.
 4. No integration with a commercial CRM or mailbox; the only CRM is a local SQLite file behind an interface.
 5. One operator on one machine: no accounts, roles or concurrent use. Decisions from the command line and from `make demo` carry the actor kind `human` by convention; there is no login.
 6. The audit trail records who-kind, not who. It is not tamper-proof and there is no automatic undo. A decision on a proposal that does not exist is refused with a reason but leaves no trail entry (events belong to a proposal).
 7. A message with a recognised instruction is sent to a human as out of scope as a whole, even if it also contains a real update. Safe, but it costs the human a step.
-8. Before any client use: real-data permissions, retention and a real CRM adapter would have to be added and tested.
+8. The simulated reviewer has the expected answers; it measures how the queue behaves under perfect control, not how well a person decides.
+9. The model path was never run against the live API (no key); its request shape and cost figures are unverified until a measured run.
+10. Before any client use: real-data permissions, retention and a real CRM adapter would have to be added and tested.
 
 ---
 

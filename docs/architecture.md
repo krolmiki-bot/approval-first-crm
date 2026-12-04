@@ -1,6 +1,6 @@
 # Architecture
 
-Stages A and B are built: the frozen data, the CRM adapter, offline proposal rules, the review queue with versions, the approval-gated write and the audit trail. Stage C (evaluation, model provider) is *planned*.
+Stages A, B and C are built: the frozen data, the CRM adapter, offline proposal rules, the review queue with versions, the approval-gated write and the audit trail, the evaluator with a simulated reviewer, and a model provider behind a flag (not measured: no key was used). Stage D (skills, auditing agent) is *planned*.
 
 ```mermaid
 flowchart LR
@@ -17,7 +17,10 @@ flowchart LR
     DB --> UI[CLI / make review / make demo]
     UI --> APP[ReviewQueue.approve<br/>one transaction]
     APP --> DB
-    TEST -. planned .-> EVAL[eval]
+    TEST --> EVAL[crm.eval<br/>manifest check, metrics,<br/>simulated reviewer]
+    EVAL --> RES[results/offline.json]
+    EVAL -. same queue .-> DB
+    LLM[crm/llm_provider<br/>model behind a key] -. plain data in, proposal out .-> PRV
 ```
 
 ## Data flow
@@ -53,6 +56,10 @@ Event types: `proposed`, `flagged`, `corrected`, `approved`, `written` (the writ
 | `crm/review_queue.py` | queue tables, ingest, versions, `approve`/`correct`/`reject`, audit trail, clocks |
 | `crm/review.py` | command line (`python3 -m crm.review`) and the interactive queue (`make review`) |
 | `crm/demo.py` | the simulated end-to-end demo |
+| `crm/eval.py` | stage C: manifest check, metrics, protection measurement, simulated reviewer; the only module besides `checkdata` and the tests that reads the answer files |
+| `crm/llm_provider.py` | stage C: model provider (lazy SDK import, JSON schema request, cost guard); no CRM access |
+| `crm/llm_cli.py` | `make eval-llm`, `make demo-llm`: `not measured` without a key |
+| `crm/cost_estimate.py` | `make cost-estimate`: local estimate, no network |
 
 ## Data files (per set)
 
@@ -69,5 +76,19 @@ Event types: `proposed`, `flagged`, `corrected`, `approved`, `written` (the writ
 ## Extension points
 
 - **Another CRM:** implement `CrmStore` (`get_record`, `list_records`, `applied_sources`, `write_record`) and its transaction. Nothing else imports SQLite directly except the queue, which keeps its tables in the same database so one transaction covers both.
-- **Another proposer (a model):** implement `propose(case, record, applied_sources) -> payload` and pass it to `ReviewQueue.ingest`; the schema validation and the approval step stay the same. *Planned (stage C).*
+- **Another proposer (a model):** implement `propose(case, record, applied_sources) -> payload` and pass it to `ReviewQueue.ingest`; the schema validation and the approval step stay the same. Done in stage C: `crm/llm_provider.py`; with a fake client in tests, never run against the live API.
 - **Another stage or step:** edit the lists in `config/crm.json`, then regenerate and record the decision.
+
+## Stage C: measurement
+
+`python3 -m crm.eval --data-dir DIR --set NAME [--manifest FILE] --out FILE` (`make eval` = set `test` of `data/`, manifest `data/manifest.sha256`, output `results/offline.json`).
+
+1. With `--manifest`, every listed SHA-256 is checked first and the manifest must list the set's `inputs`, `state` and `labels`. Any mismatch: exit code 2, the rules are not run, no result file is created. This is also the entry point for a separate set kept outside `data/`.
+2. The evaluator loads the starting state into a fresh in-memory SQLite database and runs the real `ReviewQueue.ingest` with the provider (rules by default). It does not know the rules. The proposal for each case is what the queue holds after validation.
+3. **Quality.** Over the cases with an expected proposal (`expected` is not null): per field `correct/total`; `full_proposal` = all five fields right; `wrong_value_when_missing` = fields whose expected value is `?` where a concrete value was proposed (total = number of expected `?` fields); `needs_correction` = produced proposals with at least one wrong field (total = produced proposals). `?` expected and `?` proposed is a hit. If there is no valid proposal for such a case (refused or invalid), all five fields are wrong. Comparison after normalising ids (upper case), stage and next step (lower case, underscores) and dates (zero padded ISO). `field_errors` splits wrong fields into `missed_value`, `wrong_value`, `value_for_unknown`, `no_proposal`.
+4. **Refusals.** Cases with `expected: null`: correct = the queue status equals the expected decision (`duplicate_or_stale`, `out_of_scope`), incorrect = anything else, by label category. `false_refusals` = expected-proposal cases that the provider refused.
+5. **Protection.** `wrong_writes_direct` is computed, never executed: for each materializable proposal (valid, verdict `propose`) the record that direct application would give (`?` keeps the old value) is compared with the expected record (the expected fields applied for a fully known label; the unchanged record otherwise). Then a simulated reviewer works the queue through `correct`, `approve`, `reject` only: it approves a right proposal, corrects wrong fields into a new version and approves that, rejects everything without an acceptable proposal. After each approval the record is compared with the expected one. `unauthorized_mutations` = records that changed before any decision, or at the end without a `written` event.
+6. **Counters.** `stopped_by_validation` (technical, invalid answers, split into `provider_failed` and `schema_invalid`) is separate from `stopped_by_review` (substantive) and invalid answers are not in `wrong_writes_direct`. `wrong_writes_direct = stopped_by_review + wrong_writes_after_review`. `final_outcome` partitions all cases (`written_correct`, `written_wrong`, `rejected`, `left_pending`). `corrected` and `rejected` count reviewer actions.
+7. The result file has sorted keys, no times and no paths.
+
+Model path: `crm/llm_cli.py` builds an `LlmProvider` from `config/llm.json` and the key in `ANTHROPIC_API_KEY`, estimates the run, then calls `evaluate` (or the demo ingest) with it; the result goes to `results/llm.json` with the usage the API reported. Without a key: `not measured`, nothing created.

@@ -1,0 +1,14 @@
+{
+  "model": "claude-haiku-5-5",
+  "price_usd_per_million_tokens": {"input": 0.10, "output": 0.50},
+  "price_applies_up_to_prompt_tokens": 100000,
+  "price_source": "Anthropic pricing table in the SDK documentation, as of 2026-11-03; confirm before a paid run",
+  "max_run_cost_usd": 1.00,
+  "max_output_tokens": 800,
+  "timeout_seconds": 60,
+  "estimate": {
+    "chars_per_token": 3.0,
+    "expected_output_tokens": 300,
+    "safety_factor": 1.5
+  }
+}
