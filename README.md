@@ -109,7 +109,7 @@ How to read it:
 
 ### Hidden holdout set (measured once)
 
-A second set of 40 cases (`holdout/`, same 20 / 10 / 5 / 5 mix) was written on 4 December 2026 by a separate author who did not see `crm/rules.py`, `data/generate.py` or the `test` set, in their own wording; see `docs/holdout.md`. Its SHA-256 manifest (`data/holdout.sha256`) was committed before the rules ever ran on it, the rules were frozen at commit `e4dfc02`, and the set was measured once; the rules were not changed afterwards. An independent reader checked every label against the text: 37 agree, 3 are disputable (HOLD-014, HOLD-023, HOLD-032), 0 are wrong. It was decided before the run to report all 40 and, separately, the 37 without the disputable ones.
+A second set of 40 cases (`holdout/`, same 20 / 10 / 5 / 5 mix) was written on 4 December 2026 by a separate AI agent (Claude Sonnet, in a fresh session) that was instructed not to read `crm/rules.py`, `data/generate.py` or the `test` set, in its own wording; see `docs/holdout.md`. The separation rests on those instructions and on the commit order below; it cannot be proven from the repo alone. Its SHA-256 manifest (`data/holdout.sha256`) was committed before the rules ever ran on it, the rules were frozen at commit `e4dfc02`, and the set was measured once; the rules were not changed afterwards. A second AI agent (Claude Sonnet, fresh session, without access to the rules or the generator) checked every label against the text: 37 agree, 3 are disputable (HOLD-014, HOLD-023, HOLD-032), 0 are wrong. No human has labelled or checked this set. It was decided before the run to report all 40 and, separately, the 37 without the disputable ones.
 
 | What (holdout, rules frozen at `e4dfc02`) | Value | Reproduce |
 |---|---|---|

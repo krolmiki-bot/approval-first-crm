@@ -42,8 +42,9 @@ ISO (`2026-10-04`), `4 July 2026`, `July 4, 2026`, `17.09.2026` (day.month.year,
 `date` of that source, not the reference date). Labels hold the computed ISO date.
 
 ## Limitations
-- 40 cases: one case is 2.5 points of accuracy; compare with that in mind. Single author, one pass of
-  self-review, no independent human labeller yet.
+- 40 cases: one case is 2.5 points of accuracy; compare with that in mind. Single author (an AI agent),
+  one pass of self-review, then a check of all 40 labels by a second AI agent (37 agree, 3 disputable:
+  HOLD-014, HOLD-023, HOLD-032, 0 wrong). No human has labelled or checked this set.
 - Texts are short, English, template-free but written by one author, so they share some habits
   (sign-offs like `Sales`, similar sentence rhythm).
 - Stages are mostly stated outright; implicit stage inference is only tested via `gap_stage`.
