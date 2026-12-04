@@ -1,34 +1,25 @@
-"""`make demo`: read-only preview of the frozen dev cases and the CRM records.
+"""`make demo`: the whole flow on the dev set, with simulated decisions.
 
-Loads the dev starting state into a fresh SQLite file under out/, shows sources
-and records through a read-only connection, and proves nothing changed.
-No network, no key, no clock: two runs print identical text.
+Builds a fresh database under out/, shows the CRM and the proposals, proves no record changed
+before any decision, then plays four decisions that are labelled SIMULATED (they are not a real
+user's decisions): an approval, a correction followed by a separate approval of the new version,
+a rejection and an approval attempt that is refused. Ends with the CRM after and the audit trail.
+No network, no key, no clock: times come from a fixed repeatable clock, so two runs print the same text.
 """
 import argparse
+import datetime as dt
 import sys
 from pathlib import Path
 
-from crm.dataset import DATA_DIR, load_set
+from crm.dataset import DATA_DIR
+from crm.review import (FIELD_NAMES, format_history_line, format_list_line, format_show, init_database,
+                        status_counts)
+from crm.review_queue import FixedClock, Refused, ReviewQueue
 from crm.store import SqliteStore
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DB = ROOT / "out" / "demo.sqlite"
-FIELDS = ("contact", "company", "stage", "next_step", "due_date")
-SHOWN_KINDS = ("email", "note", "email+note")  # one example case of each
-
-
-def _kind(case):
-    return "+".join(sorted(s["kind"] for s in case["sources"]))
-
-
-def _row(record):
-    return (record.contact_id, record.company_id, record.stage, record.next_step, record.due_date)
-
-
-def _snapshot(db_path):
-    with SqliteStore(db_path, read_only=True) as store:
-        records = store.list_records()
-        return [(r.as_dict(), store.applied_sources(r.contact_id)) for r in records]
+TABLE_FIELDS = ("contact", "company", "stage", "next_step", "due_date")
 
 
 def _table(rows, header):
@@ -37,65 +28,128 @@ def _table(rows, header):
     return [fmt.format(*r).rstrip() for r in [header, *rows]]
 
 
-def _quote(text, limit=360):
-    text = " ".join(text.split())
-    return text if len(text) <= limit else text[:limit].rstrip() + " ..."
+def _row(record):
+    return (record.contact_id, record.company_id, record.stage, record.next_step, record.due_date)
+
+
+def _snapshot(db_path):
+    with SqliteStore(db_path, read_only=True) as store:
+        return {r.contact_id: r.as_dict() for r in store.list_records()}
+
+
+def _proposal_line(queue, item):
+    detail = queue.get(item["proposal_id"])
+    event = queue.history(item["proposal_id"])[0]  # the `proposed` event: record before, proposed after
+    sources = event["detail"].replace("sources: ", "")
+    if item["status"] in ("duplicate_or_stale", "out_of_scope"):
+        shown = "no field proposed; flag " + ", ".join(detail["flags"])
+    else:
+        changes = [f"{k} {event['before'][k]} -> {v}" for k, v in event["after"].items()
+                   if v != "?" and event["before"][k] != v]
+        unknown = [k for k, v in event["after"].items() if v == "?"]
+        shown = "; ".join(changes) if changes else "no field would change"
+        if unknown:
+            shown += f"; unknown (blocks approval): {', '.join(unknown)}"
+    return f"  {item['proposal_id']}  {item['status']:<18} {shown}   [source: {sources}]"
 
 
 def run(out=None, data_dir=DATA_DIR, db_path=DEFAULT_DB, set_name="dev"):
-    """Print the demo; return the number of CRM records that changed (must be 0)."""
+    """Print the demo; return the number of CRM records that changed before any decision (must be 0)."""
     out = out or sys.stdout
 
     def emit(line=""):
         print(line, file=out)
 
-    inputs, state = load_set(data_dir, set_name)
     db_path = Path(db_path)
-    db_path.parent.mkdir(parents=True, exist_ok=True)
     for suffix in ("", "-journal", "-wal", "-shm"):
         Path(str(db_path) + suffix).unlink(missing_ok=True)  # fresh every time; never a user database
-    with SqliteStore(db_path) as writer:
-        writer.load_initial_state(state)
-
+    _, items = init_database(db_path, set_name, data_dir, clock=FixedClock())
     before = _snapshot(db_path)
-    emit("approval-first-crm - stage A demo: read-only preview, no proposals yet")
-    emit(f"dataset: {set_name}, {len(inputs)} synthetic cases, fixed reference dates")
-    emit(f"database: {db_path.name}, created fresh, {len(before)} records loaded")
+
+    emit("approval-first-crm demo: proposals first, a human decision second, a write last")
+    emit(f"dataset: {set_name}; database: {db_path.name}, created fresh; times come from a fixed clock")
     emit()
-    emit(f"CRM records ({len(before)})")
-    for line in _table([_row_of(r) for r, _ in before], FIELDS):
-        emit("  " + line)
-    shown = []
-    for kind in SHOWN_KINDS:
-        match = next((c for c in inputs if _kind(c) == kind), None)
-        if match:
-            shown.append(match)
+    emit(f"CRM before ({len(before)} records)")
     with SqliteStore(db_path, read_only=True) as store:
-        for number, case in enumerate(shown, 1):
-            emit()
-            emit(f"[{number}/{len(shown)}] {case['case_id']} - sources: {_kind(case).replace('+', ' + ')}"
-                 f" - reference date {case['reference_date']}")
-            for source in case["sources"]:
-                subject = f" - {source['subject']}" if source.get("subject") else ""
-                emit(f"  source {source['kind']} ({source['date']}){subject}")
-                emit(f"    > {_quote(source['body'])}")
-            record = store.get_record(case["contact_id"])
-            emit(f"  record {record.contact_id}")
-            rows = [(f, v, "?") for f, v in zip(FIELDS, _row(record))]
-            for line in _table(rows, ("field", "current", "proposed")):
-                emit("    " + line)
-            emit("    (proposed values arrive in stage B; every proposal is \"?\" until then)")
-    after = _snapshot(db_path)
-    changed = sum(1 for a, b in zip(before, after) if a != b) + abs(len(before) - len(after))
+        for line in _table([_row(r) for r in store.list_records()], TABLE_FIELDS):
+            emit("  " + line)
     emit()
-    emit(f"records before: {len(before)}, after: {len(after)}")
-    emit(f"CRM records changed: {changed}")
+    counts = ", ".join(f"{k} {v}" for k, v in sorted(status_counts(items).items()))
+    emit(f"proposed: {len(items)} queue items ({counts})")
+    emit("each line: the CRM value -> the proposed value, only where it would change, and the source")
+    with SqliteStore(db_path, read_only=True) as store:
+        queue = ReviewQueue(store)
+        for item in items:
+            emit(_proposal_line(queue, item))
+    after_ingest = _snapshot(db_path)
+    changed = sum(1 for k in before if before[k] != after_ingest.get(k)) + abs(len(before) - len(after_ingest))
+    emit()
+    emit(f"CRM records changed before decisions: {changed}")
+
+    by_status = {}
+    for item in items:
+        by_status.setdefault(item["status"], []).append(item["proposal_id"])
+
+    with SqliteStore(db_path) as store:
+        queue = ReviewQueue(store, clock=FixedClock("2026-12-04T10:00:00Z"))
+
+        def step(title, pid):
+            emit()
+            emit(f"--- SIMULATED decision: {title} ---")
+            emit(format_show(queue.get(pid)))
+
+        def attempt(text, call):
+            try:
+                call()
+                emit(f"  SIMULATED {text} -> done")
+            except Refused as exc:
+                emit(f"  SIMULATED {text} -> refused: {exc}")
+
+        approve_ok, to_correct = by_status["pending"][0], by_status["pending"][1]
+        step("approve a correct entry", approve_ok)
+        attempt(f"human approves {approve_ok} v1", lambda: queue.approve(approve_ok, 1))
+
+        item = queue.get(to_correct)
+        new_due = (dt.date.fromisoformat(item["fields"]["due_date"]) + dt.timedelta(days=7)).isoformat()
+        step("correct the date, then approve the new version", to_correct)
+        attempt(f"human corrects {to_correct} v1: due_date={new_due}",
+                lambda: queue.correct(to_correct, 1, {"due_date": new_due}))
+        attempt(f"human approves {to_correct} v1 (the old version)", lambda: queue.approve(to_correct, 1))
+        attempt(f"human approves {to_correct} v2", lambda: queue.approve(to_correct, 2))
+
+        with_conflict = [p for p in by_status["blocked"] if queue.get(p)["conflicts"]]
+        unsolved = (with_conflict or by_status["blocked"])[0]
+        step("reject a proposal that cannot be settled", unsolved)
+        attempt(f"human tries to approve {unsolved} v1", lambda: queue.approve(unsolved, 1))
+        attempt(f"human rejects {unsolved}: the sources disagree",
+                lambda: queue.reject(unsolved, "the sources disagree, ask the salesperson"))
+
+        outside = by_status["out_of_scope"][0]
+        step("approve a proposal that is out of scope", outside)
+        attempt(f"human tries to approve {outside} v1", lambda: queue.approve(outside, 1))
+
+        emit()
+        emit("CRM after the simulated decisions")
+        after = _snapshot(db_path)
+        moved = [k for k in after if after[k] != before[k]]
+        rows = []
+        for contact in moved:
+            for name, label in zip(FIELD_NAMES, TABLE_FIELDS):
+                if before[contact][name] != after[contact][name]:
+                    rows.append((contact, label, before[contact][name], after[contact][name]))
+        for line in _table(rows, ("contact", "field", "before", "after")):
+            emit("  " + line)
+        emit(f"  records changed by approved decisions: {len(moved)}; unchanged: {len(after) - len(moved)}")
+        emit()
+        emit("audit trail (id, time, actor, type, version, before/after or reason)")
+        for pid in (approve_ok, to_correct, unsolved, outside):
+            emit(f"  {pid}")
+            for event in queue.history(pid):
+                emit("    " + format_history_line(event).replace("\t", "  "))
+        final_counts = ", ".join(f"{k} {v}" for k, v in sorted(status_counts(queue.list_items()).items()))
+        emit()
+        emit(f"queue now: {final_counts}")
     return changed
-
-
-def _row_of(record_dict):
-    return (record_dict["contact_id"], record_dict["company_id"], record_dict["stage"],
-            record_dict["next_step"], record_dict["due_date"])
 
 
 def main(argv=None):

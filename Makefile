@@ -1,4 +1,4 @@
-.PHONY: setup generate check-data demo test
+.PHONY: setup generate check-data demo review test
 
 PYTHON ?= python3
 export PYTHONDONTWRITEBYTECODE = 1
@@ -14,6 +14,9 @@ check-data:
 
 demo:
 	@$(PYTHON) -m crm.demo
+
+review:
+	@$(PYTHON) -m crm.review --db out/review.sqlite interactive --set dev
 
 test:
 	@$(PYTHON) -m unittest discover -s tests -t .

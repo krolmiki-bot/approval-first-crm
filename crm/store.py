@@ -1,11 +1,12 @@
 """CRM storage adapter: an interface and a local SQLite implementation.
 
-Stage A only reads. `write_record` exists so the contract is fixed now; nothing
-in the demo calls it, and a store opened with `read_only=True` refuses it.
-All SQL is parameterised.
+`write_record` is the only way the CRM changes. A store opened with `read_only=True` refuses it.
+`transaction()` lets the review queue put the record change, the applied-source marker and the
+audit event into one atomic unit. All SQL is parameterised.
 """
 import sqlite3
 from abc import ABC, abstractmethod
+from contextlib import contextmanager
 from pathlib import Path
 
 from crm.schema import Record, validate_record
@@ -83,24 +84,54 @@ class SqliteStore(CrmStore):
             (contact_id,)).fetchall()
         return tuple(r[0] for r in rows)
 
-    def write_record(self, record, source_id=None):
+    @property
+    def connection(self):
+        """The SQLite connection, for the review queue tables that live beside the CRM tables."""
+        return self._conn
+
+    @contextmanager
+    def transaction(self):
+        """Everything inside commits together or not at all (rolled back on any exception)."""
+        if self.read_only:
+            raise PermissionError("store is read-only")
+        self._conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield self._conn
+        except BaseException:
+            self._conn.rollback()
+            raise
+        else:
+            self._conn.commit()
+
+    def write_record(self, record, source_id=None, *, source_ids=()):
+        """Insert or replace one record and remember the applied sources, in one transaction.
+
+        Inside an open `transaction()` it joins that transaction instead of committing on its own.
+        """
         if self.read_only:
             raise PermissionError("store is read-only")
         errors = validate_record(record)
         if errors:
             raise ValueError("; ".join(errors))
-        with self._conn:  # one transaction: record and applied-source marker together
+        ids = tuple(source_ids) + ((source_id,) if source_id else ())
+        if self._conn.in_transaction:
+            self._write(record, ids)
+        else:
+            with self.transaction():
+                self._write(record, ids)
+
+    def _write(self, record, ids):
+        self._conn.execute(
+            f"INSERT INTO records ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(contact_id) DO UPDATE SET company_id = excluded.company_id, "
+            "stage = excluded.stage, next_step = excluded.next_step, "
+            "due_date = excluded.due_date, updated_on = excluded.updated_on",
+            (record.contact_id, record.company_id, record.stage, record.next_step,
+             record.due_date, record.updated_on))
+        for sid in ids:
             self._conn.execute(
-                f"INSERT INTO records ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?) "
-                "ON CONFLICT(contact_id) DO UPDATE SET company_id = excluded.company_id, "
-                "stage = excluded.stage, next_step = excluded.next_step, "
-                "due_date = excluded.due_date, updated_on = excluded.updated_on",
-                (record.contact_id, record.company_id, record.stage, record.next_step,
-                 record.due_date, record.updated_on))
-            if source_id:
-                self._conn.execute(
-                    "INSERT OR IGNORE INTO applied_sources (source_id, contact_id) VALUES (?, ?)",
-                    (source_id, record.contact_id))
+                "INSERT OR IGNORE INTO applied_sources (source_id, contact_id) VALUES (?, ?)",
+                (sid, record.contact_id))
 
     def load_initial_state(self, entries):
         """Bulk-load the frozen starting state (state.jsonl rows) into an empty database."""
