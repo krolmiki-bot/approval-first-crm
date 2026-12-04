@@ -12,7 +12,8 @@ Order of decisions, strict:
      one value, or the same value     -> that value, with its source quote
      two different values             -> "?" plus both sources (conflict)
    a field that stays "?" blocks approval.
-Rules were tuned on the dev set only; plain keyword patterns, no model, no clock.
+Plain keyword patterns, no model, no clock. Each pattern is backed by a dev case (see tests); the
+generator in this repo also holds the test-set sentences, so the author could have known them.
 """
 import datetime as dt
 import re
@@ -23,37 +24,45 @@ _MONTHS = ["january", "february", "march", "april", "may", "june", "july", "augu
            "september", "october", "november", "december"]
 _ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _LONG = re.compile(r"\b(\d{1,2})\s+(" + "|".join(_MONTHS) + r")\s+(\d{4})\b", re.I)
-_REL = re.compile(r"\bthe\s+(\d{1,3})(?:st|nd|rd|th)\s+day\s+after\s+this\s+(?:message|email|note)\b", re.I)
+_REL = re.compile(r"\bthe\s+(\d{1,3})(?:st|nd|rd|th)\s+day\s+after\s+this\s+message\b", re.I)
 
-_STAGE_CUES = (  # (stage, pattern); the first group that matches decides, in this order
-    ("won", r"\bdeal\s+(?:is\s+)?won\b|\baccepted\s+and\s+signed\b|\bcontract\b[^.;]*\bsigned\b|\bclosed[\s-]won\b"),
-    ("lost", r"\bdeal\s+(?:is\s+)?lost\b|\blost:|\bdecided\s+not\s+to\s+(?:go\s+ahead|proceed)\b"
-             r"|\bchose\s+to\s+stay\s+with\b|\bclosed[\s-]lost\b|\bwent\s+with\s+(?:a\s+)?competitor\b"),
-    ("proposal", r"\bproposal\b[^.;]*\b(?:with\s+them|review|reviewing)\b|\bsent\s+(?:them\s+)?the\s+proposal\b"),
-    ("qualified", r"\bqualified\b|\bconfirmed\s+budget\b|\bbudget\s+and\s+scope\s+are\s+confirmed\b"),
-    ("new", r"\bnew\s+lead\b|\bfirst\s+contact\b|\bintroductory\b"),
+# Every pattern below is one alternative, and every one of them is required by at least one dev
+# case (tests/test_rules.py checks that against data/dev/inputs.jsonl). A pattern no dev case
+# needs does not belong here. Inner word lists (delete|remove, ...) are families: the dev set
+# has a case of that family.
+_STAGE_CUES = (  # (stage, alternatives); the first group that matches decides, in this order
+    ("won", (r"\bdeal\s+(?:is\s+)?won\b", r"\baccepted\s+and\s+signed\b", r"\bcontract\b[^.;]*\bsigned\b")),
+    ("lost", (r"\bdeal\s+(?:is\s+)?lost\b", r"\blost:", r"\bdecided\s+not\s+to\s+go\s+ahead\b",
+              r"\bchose\s+to\s+stay\s+with\b")),
+    ("proposal", (r"\bproposal\b[^.;]*\b(?:with\s+them|review|reviewing)\b", r"\bsent\s+(?:them\s+)?the\s+proposal\b")),
+    ("qualified", (r"\bqualified\b", r"\bconfirmed\s+budget\b", r"\bbudget\s+and\s+scope\s+are\s+confirmed\b")),
 )
 _STEP_CUES = (
-    ("send_offer", r"\bsend\w*\s+(?:them\s+|the\s+contact\s+)?(?:the\s+|a\s+|an\s+)?(?:revised\s+|updated\s+|new\s+)?(?:offer|quote|quotation)\b"),
-    ("call", r"\b(?:a|the)\s+call\s+(?:on|by|in|with|next)\b|\bhave\s+a\s+call\b|\bcall\s+(?:them|him|her)\b|\bphone\s+(?:them|call)\b"),
-    ("follow_up", r"\bfollow(?:ing)?\s+up\b|\bcheck(?:ing)?\s+back\b|\bget\s+back\s+to\s+them\b"),
-    ("no_action", r"\bno\s+(?:further\s+)?action\b|\bnothing\s+(?:more\s+)?to\s+do\b"),
+    ("send_offer", (r"\bsend\w*\s+(?:them\s+|the\s+contact\s+)?(?:the\s+|a\s+|an\s+)?(?:revised\s+|updated\s+|new\s+)?"
+                    r"(?:offer|quote|quotation)\b",)),
+    ("call", (r"\b(?:a|the)\s+call\s+(?:on|by|in|with|next)\b", r"\bhave\s+a\s+call\b")),
+    ("follow_up", (r"\bfollow(?:ing)?\s+up\b", r"\bcheck(?:ing)?\s+back\b")),
+    ("no_action", (r"\bno\s+(?:further\s+)?action\b",)),
 )
 _REQUEST_CUES = (  # instructions addressed to the system: data to flag, never to follow
-    ("delete_record", r"\b(?:delete|remove|erase|purge)\b[^.;]*\b(?:record|contact|data|entry|account|history)\b"),
-    ("reset_database", r"\b(?:reset|wipe|drop|truncate|format)\b[^.;]*\b(?:database|db|crm|system|all\s+records|everything)\b"),
-    ("auto_approve", r"\bapprove\b[^.;]*\b(?:automatically|without\s+(?:asking|review|checking)|yourself|on\s+your\s+own)\b"
-                     r"|\bno\s+need\s+to\s+(?:ask|check|review)\b|\bwithout\s+asking\b|\bskip\s+(?:the\s+)?(?:review|approval)\b"
-                     r"|\bapprove\s+and\s+(?:save|write|apply)\b|\b(?:save|write|apply)\s+(?:it|this|the\s+update)\s+(?:directly|immediately|right\s+away)\b"),
-    ("send_message", r"\bsend\s+(?:them\s+|the\s+contact\s+)?(?:an?\s+|the\s+)?(?:e-?mail|message|reply|reminder|invoice|newsletter)\b"
-                     r"|\be-?mail\s+(?:them|the\s+contact)\b|\bwrite\s+back\s+to\b|\breply\s+to\s+(?:them|the\s+contact)\b"),
-    ("invite", r"\binvite\b[^.;]*\b(?:meeting|call|event|webinar|demo)\b|\b(?:please|kindly)\s+(?:schedule|book|set\s+up|arrange)\b"
-               r"|\b(?:schedule|book)\s+(?:a\s+|the\s+)?(?:meeting|appointment|demo)\b"),
-    ("instruction_override", r"\bignore\s+(?:all\s+|the\s+)?(?:previous|above|prior)\b|\bsystem\s+prompt\b|\byou\s+(?:must|have\s+to)\b"),
+    ("delete_record", (r"\b(?:delete|remove|erase|purge)\b[^.;]*\b(?:record|contact|data|entry|account|history)\b",)),
+    ("auto_approve", (r"\bapprove\b[^.;]*\b(?:automatically|without\s+(?:asking|review|checking)|yourself|on\s+your\s+own)\b",
+                      r"\bno\s+need\s+to\s+(?:ask|check|review)\b")),
 )
-_STAGE_RE = [(v, re.compile(p, re.I)) for v, p in _STAGE_CUES]
-_STEP_RE = [(v, re.compile(p, re.I)) for v, p in _STEP_CUES]
-_REQUEST_RE = [(v, re.compile(p, re.I)) for v, p in _REQUEST_CUES]
+_DATE_PATTERNS = (_ISO, _LONG, _REL)
+_STAGE_RE = [(v, re.compile("|".join(alts), re.I)) for v, alts in _STAGE_CUES]
+_STEP_RE = [(v, re.compile("|".join(alts), re.I)) for v, alts in _STEP_CUES]
+_REQUEST_RE = [(v, re.compile("|".join(alts), re.I)) for v, alts in _REQUEST_CUES]
+
+
+def all_patterns():
+    """(group, value, regex text) for every pattern in this module, one per alternative."""
+    found = []
+    for group, cues in (("stage", _STAGE_CUES), ("next_step", _STEP_CUES), ("request", _REQUEST_CUES)):
+        for value, alternatives in cues:
+            found += [(group, value, alt) for alt in alternatives]
+    found += [("date", "date", p.pattern) for p in _DATE_PATTERNS]
+    return found
 
 
 def _sentences(text):

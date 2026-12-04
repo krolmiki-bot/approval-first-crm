@@ -179,6 +179,18 @@ class InteractiveTests(unittest.TestCase):
 
 
 class MakefileTests(unittest.TestCase):
+    def test_code_uses_no_syntax_newer_than_python_3_8(self):
+        import ast
+        for folder in ("crm", "tests"):
+            for path in sorted((ROOT / folder).glob("*.py")):
+                ast.parse(path.read_text(), filename=str(path), feature_version=(3, 8))
+
+    def test_make_refuses_an_unusable_python_with_a_clear_message(self):
+        run = subprocess.run(["make", "-s", "setup", "PYTHON=python3.7-does-not-exist"], cwd=ROOT,
+                             capture_output=True, text=True)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("needs Python 3.8 or newer", run.stderr)
+
     def test_make_has_review_and_demo_targets(self):
         text = (ROOT / "Makefile").read_text()
         self.assertRegex(text, r"(?m)^review:")

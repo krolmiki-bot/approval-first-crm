@@ -37,20 +37,20 @@ def _snapshot(db_path):
         return {r.contact_id: r.as_dict() for r in store.list_records()}
 
 
-def _proposal_line(queue, item):
+def _proposal_block(queue, item):
+    """All five fields for one proposal: the CRM value -> the proposed value, then the source."""
     detail = queue.get(item["proposal_id"])
     event = queue.history(item["proposal_id"])[0]  # the `proposed` event: record before, proposed after
     sources = event["detail"].replace("sources: ", "")
+    lines = [f"  {item['proposal_id']}  {item['status']}  [source: {sources}]"]
+    for name in FIELD_NAMES:
+        lines.append(f"    {name:<11} {event['before'][name]} -> {event['after'][name]}")
     if item["status"] in ("duplicate_or_stale", "out_of_scope"):
-        shown = "no field proposed; flag " + ", ".join(detail["flags"])
-    else:
-        changes = [f"{k} {event['before'][k]} -> {v}" for k, v in event["after"].items()
-                   if v != "?" and event["before"][k] != v]
-        unknown = [k for k, v in event["after"].items() if v == "?"]
-        shown = "; ".join(changes) if changes else "no field would change"
-        if unknown:
-            shown += f"; unknown (blocks approval): {', '.join(unknown)}"
-    return f"  {item['proposal_id']}  {item['status']:<18} {shown}   [source: {sources}]"
+        lines.append("    no field proposed; flag " + ", ".join(detail["flags"]))
+    unknown = [k for k, v in event["after"].items() if v == "?"]
+    if unknown and item["status"] == "blocked":
+        lines.append(f"    unknown, blocks approval: {', '.join(unknown)}")
+    return lines
 
 
 def run(out=None, data_dir=DATA_DIR, db_path=DEFAULT_DB, set_name="dev"):
@@ -76,11 +76,12 @@ def run(out=None, data_dir=DATA_DIR, db_path=DEFAULT_DB, set_name="dev"):
     emit()
     counts = ", ".join(f"{k} {v}" for k, v in sorted(status_counts(items).items()))
     emit(f"proposed: {len(items)} queue items ({counts})")
-    emit("each line: the CRM value -> the proposed value, only where it would change, and the source")
+    emit("each block: all five fields, the CRM value -> the proposed value ('?' = not stated, the CRM value stays), and the source")
     with SqliteStore(db_path, read_only=True) as store:
         queue = ReviewQueue(store)
         for item in items:
-            emit(_proposal_line(queue, item))
+            for line in _proposal_block(queue, item):
+                emit(line)
     after_ingest = _snapshot(db_path)
     changed = sum(1 for k in before if before[k] != after_ingest.get(k)) + abs(len(before) - len(after_ingest))
     emit()

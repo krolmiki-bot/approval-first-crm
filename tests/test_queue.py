@@ -1,10 +1,24 @@
 import json
 import unittest
+from unittest import mock
 
 from crm.review_queue import ReviewQueue, Refused
 from crm.schema import Record
 from crm.store import SqliteStore
 from tests.queue_helpers import QueueCase
+
+
+def crash_when_written():
+    """Simulate a crash at the worst moment: the record is already written inside the transaction
+    and the `written` event fails before commit. The test replaces a method; production code has
+    no failure switch."""
+    original = ReviewQueue._event
+
+    def failing(self, conn, actor, etype, *args, **kwargs):
+        if etype == "written":
+            raise RuntimeError("disk failure")
+        return original(self, conn, actor, etype, *args, **kwargs)
+    return mock.patch.object(ReviewQueue, "_event", failing)
 
 
 class QueueStateTests(QueueCase, unittest.TestCase):
@@ -231,12 +245,9 @@ class TransactionTests(QueueCase, unittest.TestCase):
         pid = self.ids("pending")[0]
         contact = self.queue.get(pid)["contact_id"]
 
-        def crash():
-            raise RuntimeError("disk failure")
-        crashing = ReviewQueue(self.store, clock=self.queue.clock, fault=crash)
         before_records, before_applied = self.records(), self.store.applied_sources(contact)
-        with self.assertRaisesRegex(Refused, "rolled back"):
-            crashing.approve(pid, 1)
+        with crash_when_written(), self.assertRaisesRegex(Refused, "rolled back"):
+            self.queue.approve(pid, 1)
         # read back through a second connection: what is really on disk
         with SqliteStore(self.db, read_only=True) as other:
             on_disk = json.dumps([r.as_dict() for r in other.list_records()], sort_keys=True)
@@ -250,10 +261,8 @@ class TransactionTests(QueueCase, unittest.TestCase):
 
     def test_after_a_failed_write_the_same_proposal_can_still_be_approved(self):
         pid = self.ids("pending")[0]
-        def crash():
-            raise RuntimeError("disk failure")
-        with self.assertRaises(Refused):
-            ReviewQueue(self.store, clock=self.queue.clock, fault=crash).approve(pid, 1)
+        with crash_when_written(), self.assertRaises(Refused):
+            self.queue.approve(pid, 1)
         self.queue.approve(pid, 1)
         self.assertEqual(self.queue.get(pid)["status"], "approved")
         self.assertEqual(self.event_types(pid).count("written"), 1)
@@ -267,6 +276,24 @@ class TransactionTests(QueueCase, unittest.TestCase):
                 self.assertIn(s["source_id"], other.applied_sources(item["contact_id"]))
             types = [e["type"] for e in ReviewQueue(other).history(pid)]
         self.assertEqual(types[-2:], ["approved", "written"])
+
+    def test_the_crash_really_happens_after_the_record_was_written(self):
+        pid = self.ids("pending")[0]
+        contact = self.queue.get(pid)["contact_id"]
+        seen = {}
+        original = ReviewQueue._event
+
+        def spy(queue, conn, actor, etype, *args, **kwargs):
+            if etype == "written":
+                seen["in_tx"] = conn.in_transaction
+                seen["record"] = queue.store.get_record(contact).as_dict()  # visible inside the transaction
+                raise RuntimeError("disk failure")
+            return original(queue, conn, actor, etype, *args, **kwargs)
+        with mock.patch.object(ReviewQueue, "_event", spy), self.assertRaises(Refused):
+            self.queue.approve(pid, 1)
+        self.assertTrue(seen["in_tx"])
+        self.assertNotEqual(seen["record"], self.state_of(contact)["record"])  # the write had happened
+        self.assertEqual(self.store.get_record(contact).as_dict(), self.state_of(contact)["record"])  # and is gone
 
     def test_read_only_queue_cannot_decide(self):
         with SqliteStore(self.db, read_only=True) as ro:

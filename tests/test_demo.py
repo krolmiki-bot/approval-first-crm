@@ -64,6 +64,13 @@ class DemoTests(unittest.TestCase):
                      "source:", "basis", "audit trail", "written", "approved", "corrected", "rejected", "refused"):
             self.assertIn(word, text)
 
+    def test_demo_lists_all_five_fields_before_to_proposed_for_every_proposal(self):
+        _, text = run_demo(self.db)
+        section = text.split("proposed: 20 queue items")[1].split("CRM records changed before decisions")[0]
+        for name in ("contact_id", "company_id", "stage", "next_step", "due_date"):
+            lines = [l for l in section.splitlines() if l.startswith(f"    {name} ") and " -> " in l]
+            self.assertEqual(len(lines), 20, name)
+
     def test_demo_database_after_the_run_has_exactly_the_two_approved_changes(self):
         run_demo(self.db)
         with SqliteStore(self.db, read_only=True) as store:

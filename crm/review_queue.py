@@ -93,13 +93,10 @@ def proposal_id_for(case_id):
 
 
 class ReviewQueue:
-    def __init__(self, store, clock=None, config=None, fault=None):
-        """`fault` is a test hook: called inside the approval transaction after the record is
-        written and before commit, so a test can simulate a crash at the worst moment."""
+    def __init__(self, store, clock=None, config=None):
         self.store = store
         self.clock = clock or system_clock
         self.config = config or load_config()
-        self._fault = fault
         self._conn = store.connection
         if not store.read_only:
             with self._conn:
@@ -342,8 +339,6 @@ class ReviewQueue:
             conn.execute("UPDATE proposals SET status = 'approved' WHERE proposal_id = ?", (pid,))
             self._event(conn, "system", "written", pid, version, snapshot, new.as_dict(),
                         "applied sources: " + ", ".join(s["source_id"] for s in sources))
-            if self._fault:
-                self._fault()
         self._decide(pid, version, action)
 
     def _locked(self, conn, pid, version):

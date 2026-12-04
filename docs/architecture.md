@@ -63,7 +63,7 @@ Event types: `proposed`, `flagged`, `corrected`, `approved`, `written` (the writ
 ## Order of decisions in the rules
 
 1. Every source already in `applied_sources`, or dated before the record's `updated_on` -> `duplicate_or_stale`.
-2. Any instruction addressed to the system in a source (delete, reset, send, invite, approve automatically, ignore instructions) -> `out_of_scope`, flagged, no fields.
+2. A delete or approve-automatically instruction in a source or its subject (the two kinds the dev set contains) -> `out_of_scope`, flagged, no fields. Other kinds are not recognised.
 3. Per field and source: stage, next step and due date are read from keyword patterns (dates as ISO, "19 March 2026" or "the 14th day after this message", counted from that source's date). Nothing found -> `?`. One value or the same value in both sources -> that value with its quote. Different values -> `?` with both sources. A message that names two different dates or two different next steps counts as a conflict too.
 
 ## Extension points

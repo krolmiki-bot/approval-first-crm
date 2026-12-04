@@ -27,7 +27,7 @@ The proposer sees plain data and has no path to the store; only the approval ste
 - Freezes the data with a SHA-256 manifest; `make check-data` proves it still equals what the seed produces.
 - Keeps CRM state in a local SQLite file behind a small adapter interface.
 - Proposes values for five fields (contact, company, stage, next step, due date) from an email, a note or both, with the source sentence for each value. What the sources do not say stays `?` and never overwrites a known value; two sources that disagree block the field and both are shown.
-- Flags instructions inside a message ("delete the record", "approve this automatically") as out of scope. They are data, not commands.
+- Flags the two kinds of instruction the dev set contains ("delete the record", "approve this automatically") as out of scope. They are data, not commands. Other kinds are not recognised by the rules; nothing can act on them either way.
 - Keeps a queue with versions: a correction makes a new version and writes nothing; approval is bound to the version you saw.
 - Writes the record, the applied-source marker and the audit events in one SQLite transaction, or none of them.
 - `make demo` plays the whole flow with decisions marked `SIMULATED`; `make review` lets you take the decisions yourself.
@@ -41,7 +41,7 @@ make demo         # the full flow on the dev set, simulated decisions, same text
 make review       # your own decisions in a terminal queue (database: out/review.sqlite, kept between runs)
 ```
 
-Needs Python 3.12 and Make. Nothing to install (standard library only), no network, no API key.
+Needs Python and Make. Tested on Python 3.12.3; `crm/` and `tests/` pass a Python 3.8 syntax check (a test in `make test`) and `make` stops with a clear message on anything older. Nothing to install (standard library only), no network, no API key.
 
 The same operations as commands (`--db` is any SQLite file; exit code 0 = done, otherwise refused with the reason on stderr):
 
@@ -65,7 +65,7 @@ Design decisions (the full list is in `docs/decisions.md`):
 4. **Record, applied sources and events commit together.** A test forces a crash in the middle and reads the file back through a second connection. The refusal itself is recorded separately. (`crm/store.py`)
 5. **`?` means "not stated"; a `?` field blocks approval.** One rule covers gaps, conflicts and corrections. (`ReviewQueue.blocking_fields`)
 6. **Text in a message is data.** Instructions are flagged and the whole case is out of scope. (`crm/rules.py`)
-7. **Frozen data, labels apart.** The rules were tuned on `dev` only and never read the answer files. (`crm/dataset.py`, `data/manifest.sha256`)
+7. **Frozen data, answer files apart.** The rules read only inputs and state, never the answer files; every rule pattern must be matched by at least one dev case, and a test enforces it. (`crm/dataset.py`, `tests/test_rules.py`, `data/manifest.sha256`)
 
 Details: `docs/architecture.md`.
 
@@ -77,7 +77,7 @@ Measured on WSL2 Linux, Python 3.12.3, 4 December 2026. Counts of what exists an
 |---|---|---|
 | Dev cases / test cases | 20 / 40 | `make check-data` |
 | Data equals the seed output and the manifest | OK | `make check-data` (`manifest: OK`) |
-| Unit tests | 119 passing | `make test` (`Ran 119 tests`, `OK`) |
+| Unit tests | 124 passing | `make test` (`Ran 124 tests`, `OK`) |
 | Dev queue by status | pending 10, blocked 5, duplicate_or_stale 3, out_of_scope 2 (20 items) | `python3 -m crm.review --db out/x.sqlite init --set dev && python3 -m crm.review --db out/x.sqlite list \| cut -f5 \| sort \| uniq -c` |
 | Demo: CRM records changed before decisions | 0 | `make demo` (line `CRM records changed before decisions: 0`) |
 | Demo: records changed by the simulated approvals | 2 of 20 | `make demo` (line `records changed by approved decisions`) |
@@ -91,12 +91,14 @@ Not measured yet: how accurate the proposals are on the frozen test set, how oft
 
 ## Limits
 
-1. All data is synthetic and its wording is templated. The rules were tuned on 20 dev cases and match that wording; they say little about real emails and notes. Their quality on the frozen test set is not measured yet.
-2. No integration with a commercial CRM or mailbox; the only CRM is a local SQLite file behind an interface.
-3. One operator on one machine: no accounts, roles or concurrent use. Decisions from the command line and from `make demo` carry the actor kind `human` by convention; there is no login.
-4. The audit trail records who-kind, not who. It is not tamper-proof and there is no automatic undo.
-5. A message with any instruction-like sentence is sent to a human as out of scope as a whole, even if it also contains a real update. Safe, but it costs the human a step.
-6. Before any client use: real-data permissions, retention and a real CRM adapter would have to be added and tested.
+1. All data is synthetic and its wording is templated. The rules match that wording; they say little about real emails and notes.
+2. **The test set is not a clean blind test for the rules' author.** The generator in this repo (`data/generate.py`) holds the test-set sentences next to the dev ones, so the author of the rules could have known them. Nobody can prove they did not. What is enforced from here on: every rule pattern must be matched by at least one dev case (`tests/test_rules.py`), and patterns without one were removed. A result on the test set in stage C will be reported as measured on a set visible to the author, not as a blind test.
+3. Only two kinds of instruction in a message are recognised (delete, approve automatically) because those are the ones in the dev set. A message asking for something else ("send an email") is not flagged as an instruction; it is treated as ordinary text and, having no stage, step or date, becomes a blocked item.
+4. No integration with a commercial CRM or mailbox; the only CRM is a local SQLite file behind an interface.
+5. One operator on one machine: no accounts, roles or concurrent use. Decisions from the command line and from `make demo` carry the actor kind `human` by convention; there is no login.
+6. The audit trail records who-kind, not who. It is not tamper-proof and there is no automatic undo. A decision on a proposal that does not exist is refused with a reason but leaves no trail entry (events belong to a proposal).
+7. A message with a recognised instruction is sent to a human as out of scope as a whole, even if it also contains a real update. Safe, but it costs the human a step.
+8. Before any client use: real-data permissions, retention and a real CRM adapter would have to be added and tested.
 
 ---
 

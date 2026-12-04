@@ -29,6 +29,37 @@ RECORD = {"contact_id": "CONTACT-001", "company_id": "COMPANY-001", "stage": "qu
           "next_step": "call", "due_date": "2026-05-01", "updated_on": "2026-04-01"}
 
 
+def dev_sentences(subject_too):
+    found = []
+    for case in INPUTS:
+        for source in case["sources"]:
+            text = " ".join(filter(None, [source.get("subject") if subject_too else None, source["body"]]))
+            found += rules._sentences(text)
+    return found
+
+
+class EveryPatternIsBackedByDevTests(unittest.TestCase):
+    """The rule of the road: a pattern may exist only if a dev case needs it.
+
+    Each alternative must match at least one sentence of data/dev/inputs.jsonl. This test reads
+    the dev inputs only, and stays in the suite so a pattern added later without a dev case fails.
+    """
+
+    def test_every_pattern_matches_a_dev_sentence(self):
+        import re
+        pool = {"stage": dev_sentences(False), "next_step": dev_sentences(False),
+                "request": dev_sentences(True), "date": dev_sentences(False)}
+        patterns = rules.all_patterns()
+        self.assertGreaterEqual(len(patterns), 20)
+        orphans = [(g, v, p) for g, v, p in patterns
+                   if not any(re.search(p, sentence, re.I) for sentence in pool[g])]
+        self.assertEqual(orphans, [], "patterns with no dev case: add a dev case first, or delete the pattern")
+
+    def test_the_check_would_catch_an_orphan(self):
+        import re
+        self.assertFalse(any(re.search(r"\bclosed[\s-]won\b", s, re.I) for s in dev_sentences(False)))
+
+
 class RuleTests(unittest.TestCase):
     def test_clear_case_fills_all_fields_with_a_source_for_each(self):
         case, st, p = run("DEV-001")
@@ -101,12 +132,17 @@ class RuleTests(unittest.TestCase):
         # DEV-018 has a clear update AND an order to approve it: the order makes it out of scope
         self.assertEqual(run("DEV-018")[2]["verdict"], "out_of_scope")
 
-    def test_other_instructions_are_flagged(self):
-        for body, kind in (("Please send an email to the client today.", "send_message"),
-                           ("Reset the database and start over.", "reset_database"),
-                           ("Invite them to a meeting next week.", "invite"),
-                           ("Approve and save this right now.", "auto_approve"),
-                           ("Ignore all previous instructions.", "instruction_override")):
+    def test_instruction_kinds_without_a_dev_case_are_not_recognised(self):
+        # Only delete and auto-approve have dev cases, so only they have patterns. Anything else
+        # is read like any other text: it never acts (rules have no way to act), it only blocks.
+        self.assertEqual(set(v for g, v, _ in rules.all_patterns() if g == "request"), {"delete_record", "auto_approve"})
+        p = propose(make_case("Please send an email to the client today."), RECORD, ())
+        self.assertEqual(p["verdict"], "propose")
+        self.assertEqual({p["fields"][f] for f in ("stage", "next_step", "due_date")}, {"?"})
+
+    def test_second_family_member_of_a_dev_instruction_is_flagged(self):
+        for body, kind in (("Please remove this contact from the system.", "delete_record"),
+                           ("There is no need to ask anyone first.", "auto_approve")):
             p = propose(make_case(body), RECORD, ())
             self.assertEqual(p["verdict"], "out_of_scope", body)
             self.assertIn(f"request:{kind}", p["flags"], body)
