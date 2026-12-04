@@ -77,7 +77,7 @@ Measured on WSL2 Linux, Python 3.12.3, 4 December 2026. Counts of what exists an
 |---|---|---|
 | Dev cases / test cases | 20 / 40 | `make check-data` |
 | Data equals the seed output and the manifest | OK | `make check-data` (`manifest: OK`) |
-| Unit tests | 124 passing | `make test` (`Ran 124 tests`, `OK`) |
+| Unit tests | 126 passing | `make test` (`Ran 126 tests`, `OK`) |
 | Dev queue by status | pending 10, blocked 5, duplicate_or_stale 3, out_of_scope 2 (20 items) | `python3 -m crm.review --db out/x.sqlite init --set dev && python3 -m crm.review --db out/x.sqlite list \| cut -f5 \| sort \| uniq -c` |
 | Demo: CRM records changed before decisions | 0 | `make demo` (line `CRM records changed before decisions: 0`) |
 | Demo: records changed by the simulated approvals | 2 of 20 | `make demo` (line `records changed by approved decisions`) |
