@@ -17,6 +17,7 @@ the response fields follow the SDK documentation; see README, "Model path".
 import json
 import math
 import os
+import re
 from pathlib import Path
 
 from crm.schema import load_config
@@ -82,6 +83,14 @@ def response_schema(config=None):
     }
 
 
+_SOURCE_TAG = re.compile(r"<(/?)(source)", re.IGNORECASE)
+
+
+def neutralize_tags(body):
+    """Source text must not close its own <source> block or open a fake one."""
+    return _SOURCE_TAG.sub(lambda m: "&lt;" + m.group(1) + m.group(2), body)
+
+
 def build_prompt(case, record, applied_sources):
     """The user message: only source text and the record fields needed. Built from an explicit
     list of keys, so nothing else a case dict may carry (expected answers) can reach the model."""
@@ -96,7 +105,7 @@ def build_prompt(case, record, applied_sources):
     for source in case["sources"]:
         meta = json.dumps({"source_id": source["source_id"], "kind": source["kind"], "date": source["date"],
                            "subject": source.get("subject")}, sort_keys=True)
-        parts.append(f"<source {meta}>\n{source['body']}\n</source>")
+        parts.append(f"<source {meta}>\n{neutralize_tags(source['body'])}\n</source>")
     return "\n".join(parts)
 
 

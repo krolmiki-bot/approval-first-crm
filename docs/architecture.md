@@ -57,7 +57,7 @@ Event types: `proposed`, `flagged`, `corrected`, `approved`, `written` (the writ
 | `crm/review.py` | command line (`python3 -m crm.review`) and the interactive queue (`make review`) |
 | `crm/demo.py` | the simulated end-to-end demo |
 | `crm/eval.py` | stage C: manifest check, metrics, protection measurement, simulated reviewer; the only module besides `checkdata` and the tests that reads the answer files |
-| `crm/llm_provider.py` | stage C: model provider (lazy SDK import, JSON schema request, cost guard); no CRM access |
+| `crm/llm_provider.py` | stage C: model provider (lazy SDK import, JSON schema request, cost guard); no CRM access. Source text goes inside `<source>` blocks; any `<source`/`</source` inside the text is turned into `&lt;source` so a message cannot close its block or open a fake one |
 | `crm/llm_cli.py` | `make eval-llm`, `make demo-llm`: `not measured` without a key |
 | `crm/cost_estimate.py` | `make cost-estimate`: local estimate, no network |
 
