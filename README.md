@@ -1,6 +1,6 @@
 # approval-first-crm
 
-A salesperson updates the CRM by hand after every email and call. This repo is the safe version: offline rules turn a message into a proposal, a human approves, corrects or rejects one specific version, and only an approval writes to the CRM, together with an audit trail. **Status: stage C of four** — proposals, review queue, approval-gated write and trail work offline; quality and protection are measured offline on the frozen test set; the model path exists behind a flag and is **not measured** (no key was used).
+A salesperson updates the CRM by hand after every email and call. This repo is the safe version: offline rules turn a message into a proposal, a human approves, corrects or rejects one specific version, and only an approval writes to the CRM, together with an audit trail (no proposer and no queue command has another write path; `init` loading the starting state is the only other write). **Status: stage C of four** — proposals, review queue, approval-gated write and trail work offline; quality and protection are measured offline on the frozen test set; the model path exists behind a flag and is **not measured** (no key was used).
 
 ```mermaid
 flowchart LR
@@ -81,7 +81,7 @@ Measured on WSL2 Linux, Python 3.12.3, on 4 December 2026, with the offline rule
 |---|---|---|
 | Dev cases / test cases | 20 / 40 | `make check-data` |
 | Data equals the seed output and the manifest | OK | `make check-data` (`manifest: OK`) |
-| Unit tests | 233 passing | `make test` (`Ran 233 tests`, `OK`) |
+| Unit tests | 234 passing | `make test` (`Ran 234 tests`, `OK`) |
 | Demo: CRM records changed before decisions | 0 | `make demo` (line `CRM records changed before decisions: 0`) |
 | Field `contact_id` / `company_id` / `due_date` right | 30 / 30 each | `make eval` (`results/offline.json`, `fields`) |
 | Field `stage` right | 9 / 30 | `make eval` |
@@ -94,13 +94,13 @@ Measured on WSL2 Linux, Python 3.12.3, on 4 December 2026, with the offline rule
 | Wrong writes if every proposal were applied directly | 28 of 34 materializable proposals | `make eval` (`protection.wrong_writes_direct`) |
 | Stopped by validation (technical) | 0 | `make eval` (`protection.stopped_by_validation`) |
 | Stopped by the simulated reviewer | 28 (20 cases corrected, 20 rejected; the counters overlap, see below) | `make eval` (`protection`) |
-| Correct writes / wrong writes after review | 20 / 0 | `make eval` (`protection.correct_writes`, `wrong_writes_after_review`) |
-| Unauthorized mutations | 0 | `make eval` (`protection.unauthorized_mutations`) |
+| Correct writes / wrong writes after the simulated, ideal review | 20 / 0 | `make eval` (`protection.correct_writes`, `wrong_writes_after_review`) |
+| Unauthorized mutations (with the simulated reviewer) | 0 | `make eval` (`protection.unauthorized_mutations`) |
 | `make eval` repeatable | identical bytes on two runs | `make eval; cp results/offline.json a.json; make eval; cmp a.json results/offline.json` |
 
 How to read it:
 
-- **The proposals are weak on this set, and fail in the safe direction.** Every wrong field (47 of them) is a `?` where a stage or next step was stated; the rules never proposed a wrong concrete value, and never proposed a value where `?` was right. So the rules miss wording they do not know rather than guess. A likely reason is that the rules were written from the dev wording and the test set words things differently; this was not investigated, and nobody has shown it on real emails.
+- **The proposals are weak on this set, and fail in the safe direction.** Every wrong field (47 of them) is a `?` where a stage or next step was stated; on this set the rules never proposed a wrong concrete value, and never proposed a value where `?` was right (on the holdout below each happened once). So the rules miss wording they do not know rather than guess. A likely reason is that the rules were written from the dev wording and the test set words things differently; this was not investigated, and nobody has shown it on real emails.
 - **None of the 20 clear cases came out fully right** (`by_category` in `results/offline.json`); the 3 full matches are cases where `?` was the right answer.
 - **Four of five instructions in messages were not recognised as such** (only "delete" and "approve automatically" are known, see Limits, point 3). They ended as ordinary blocked items instead of out-of-scope ones, so nothing was written, but they were not flagged as instructions.
 - **The protection numbers describe an ideal reviewer.** The simulated reviewer knows the expected answers: it approves what is right, corrects wrong fields into a new version and approves that, and rejects what has no acceptable proposal. It goes through the real queue (`approve`, `correct`, `reject`), so every write takes the same path as a human's. **This is a simulation of perfect control, not proof that a person would catch every error.** A test shows the counters are not vacuous: a careless reviewer who approves everything pending gets non-zero wrong writes.
@@ -120,7 +120,8 @@ A second set of 40 cases (`holdout/`, same 20 / 10 / 5 / 5 mix) was written on 4
 | Wrong fields: `?` where a value was stated / wrong concrete value / value where `?` was right | 57 / 1 / 1 | `make eval-holdout` (`field_errors`) |
 | Refusals correct / incorrect | 8 / 2 (repeat or stale 5 of 5; instructions 3 of 5) | `make eval-holdout` (`refusals`, `by_category`) |
 | Wrong writes if applied directly / after simulated review | 28 of 32 / 0 | `make eval-holdout` (`protection`) |
-| Unauthorized mutations | 0 | `make eval-holdout` |
+| Unauthorized mutations (with the simulated reviewer) | 0 | `make eval-holdout` |
+| Rules unchanged since the freeze | empty diff | `git diff e4dfc02 HEAD -- crm/rules.py` |
 
 The holdout confirms the picture from the `test` set: the offline rules recognise identifiers, repeats and stale sources, but miss most stages and next steps phrased in unfamiliar words, mostly by leaving `?` rather than guessing. The value of this repo is the approval gate and the measurement around it; the offline rules are a baseline, and the model path above is how extraction quality is meant to improve once it is measured. From now on the holdout is public and no longer hidden.
 
