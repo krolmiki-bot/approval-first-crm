@@ -152,4 +152,8 @@ Guards, all tested without any API call: the whole run is estimated before the f
 
 ---
 
-Built with coding agents (Claude Code, Codex). Checked by tests and a reproducible data manifest.
+## Who did what
+
+- **The owner (a person):** chose the task, wrote down the acceptance criteria and the limits (synthetic data only, no paid calls without a go-ahead, nothing published without a named approval), and accepted each build stage.
+- **AI agents (Claude Code):** wrote the code, the tests, the data generator, the stage gates and the documentation; a separate agent wrote the hidden holdout set and another checked its labels; independent agent reviews checked every stage.
+- **Checked by:** the unit tests, the stage gates, the data manifest and the reproducible results above. No person reviewed the code line by line, and no person labelled or checked the holdout set.
