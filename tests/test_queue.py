@@ -304,3 +304,42 @@ class TransactionTests(QueueCase, unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DirectApprovalCheckTests(QueueCase, unittest.TestCase):
+    """Each approval check is tested on its own: the database is put in a state that only that
+    check can catch, so removing it from `approve` fails a test."""
+
+    def current(self, pid):
+        return next(i for i in self.queue.list_items() if i["proposal_id"] == pid)
+
+    def approve_refused(self, pid, expected):
+        before = self.records()
+        version = int(str(self.current(pid)["version"]).lstrip("v"))
+        with self.assertRaises(Refused) as ctx:
+            self.queue.approve(pid, version)
+        self.assertIn(expected, str(ctx.exception))
+        self.assertEqual(before, self.records())
+        self.assertNotIn("written", self.event_types(pid)[-1:])
+
+    def test_a_decision_is_not_repeated(self):
+        pid = self.ids("pending")[0]
+        version = int(str(self.current(pid)["version"]).lstrip("v"))
+        self.queue.approve(pid, version)
+        self.approve_refused(pid, "already approved")
+
+    def test_blocking_fields_refuse_even_if_the_status_says_pending(self):
+        pid = self.ids("blocked")[0]
+        with self.store._conn:
+            self.store._conn.execute("UPDATE proposals SET status = 'pending' WHERE proposal_id = ?", (pid,))
+        self.approve_refused(pid, "blocking fields")
+
+    def test_a_source_applied_in_the_meantime_refuses(self):
+        pid = self.ids("pending")[0]
+        row = self.store._conn.execute(
+            "SELECT sources, contact_id FROM proposals WHERE proposal_id = ?", (pid,)).fetchone()
+        source_id = json.loads(row[0])[0]["source_id"]
+        with self.store._conn:
+            self.store._conn.execute("INSERT INTO applied_sources (source_id, contact_id) VALUES (?, ?)",
+                                     (source_id, row[1]))
+        self.approve_refused(pid, "already applied")

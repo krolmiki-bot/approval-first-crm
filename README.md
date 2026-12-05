@@ -81,7 +81,7 @@ Measured on WSL2 Linux, Python 3.12.3, on 4 December 2026, with the offline rule
 |---|---|---|
 | Dev cases / test cases | 20 / 40 | `make check-data` |
 | Data equals the seed output and the manifest | OK | `make check-data` (`manifest: OK`) |
-| Unit tests | 234 passing | `make test` (`Ran 234 tests`, `OK`) |
+| Unit tests | 237 passing | `make test` (`Ran 237 tests`, `OK`) |
 | Demo: CRM records changed before decisions | 0 | `make demo` (line `CRM records changed before decisions: 0`) |
 | Field `contact_id` / `company_id` / `due_date` right | 30 / 30 each | `make eval` (`results/offline.json`, `fields`) |
 | Field `stage` right | 9 / 30 | `make eval` |
