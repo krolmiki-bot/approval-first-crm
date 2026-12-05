@@ -1,6 +1,10 @@
 # approval-first-crm
 
-A salesperson updates the CRM by hand after every email and call. This repo is the safe version: offline rules turn a message into a proposal, a human approves, corrects or rejects one specific version, and only an approval writes to the CRM, together with an audit trail (no proposer and no queue command has another write path; `init` loading the starting state is the only other write). **Status: stage C of four** — proposals, review queue, approval-gated write and trail work offline; quality and protection are measured offline on the frozen test set; the model path exists behind a flag and is **not measured** (no key was used).
+A salesperson updates the CRM by hand after every email and call. This repo turns each message into a **proposed** update; a person approves, corrects or rejects that exact version, and only an approval writes to the CRM, with an audit trail.
+
+**Result so far (offline rules, synthetic data):** with a simulated reviewer, 0 wrong writes reach the CRM, while 28 of 34 proposals would have written something wrong if applied directly. The offline rules themselves are a weak baseline (3 of 30 proposals fully right); the model path exists behind a flag and is **not measured** (no key was used).
+
+**Status:** stages A–C of four are built (data, review queue and approval-gated write, offline measurement). Stage D (skills and an auditing agent) is planned. Write path: no proposer and no queue command can write except `approve`; `init` loading the starting state is the only other write.
 
 ```mermaid
 flowchart LR
