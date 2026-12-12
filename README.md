@@ -21,6 +21,29 @@ An audit agent can check the log for writes without a matching approval (a consi
 
 *Review of a proposed update using synthetic data. The demo shows the email, the old and proposed values, and the simulated approval.*
 
+## Process: before and after
+
+```mermaid
+flowchart LR
+    subgraph T["Today (manual)"]
+        A1["Sales person reads email or call note"] --> A2["Sales person types the update into the CRM"]
+    end
+    subgraph R["With this repo"]
+        B1["Proposer drafts an update with source sentences"] --> B2["Review queue (versions)"]
+        B2 --> B3{"Person approves, corrects or rejects"}
+        B3 -->|approve| B4["Record written + event log, one transaction"]
+        B3 -->|reject| B5["No change"]
+    end
+```
+
+| Step | Today | With this repo | Who decides |
+|---|---|---|---|
+| Read the source | Person reads email or note | Proposer reads it and quotes the supporting sentences | Proposer drafts only |
+| Draft the update | Person types it | Proposed values; unknown fields stay `?` | Person reviews |
+| Approve | Implicit when typing | Approval is bound to the version the person saw | Person |
+| Write to the CRM | Person saves directly | Written only after approval, with an event log | Person (the tool cannot write without approval) |
+| Check afterwards | Hard to trace who decided | Audit agent compares writes with approvals | Person reads the result |
+
 ## Quickstart
 
 Replace `REPO_URL` with the repository URL or a local path.
