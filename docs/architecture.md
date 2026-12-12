@@ -1,6 +1,6 @@
 # Architecture
 
-Stages A, B and C are built: the frozen data, the CRM adapter, offline proposal rules, the review queue with versions, the approval-gated write and the audit trail, the evaluator with a simulated reviewer, and a model provider behind a flag (not measured: no key was used). Stage D (skills, auditing agent) is *planned*.
+Stages A, B, C and D are built: the frozen data, the CRM adapter, offline proposal rules, the review queue with versions, the approval-gated write and the audit trail, the evaluator with a simulated reviewer, and a model provider behind a flag (not measured: no key was used), and an agent layer: two skills and a read-only auditing agent (see "Agent layer" at the end).
 
 ```mermaid
 flowchart LR
@@ -92,3 +92,18 @@ Event types: `proposed`, `flagged`, `corrected`, `approved`, `written` (the writ
 7. The result file has sorted keys, no times and no paths.
 
 Model path: `crm/llm_cli.py` builds an `LlmProvider` from `config/llm.json` and the key in `ANTHROPIC_API_KEY`, estimates the run, then calls `evaluate` (or the demo ingest) with it; the result goes to `results/llm.json` with the usage the API reported. Without a key: `not measured`, nothing created.
+
+## Agent layer (stage D)
+
+Plain files next to the code. Nothing under `crm/` imports them, and none of them can write to the CRM.
+
+| Path | Role |
+|---|---|
+| `.agents/skills/add-dev-case/SKILL.md` | How to add one synthetic dev case and its test to `tests/extra_dev/dev/` without touching `data/test/`, `holdout/`, the manifests or `crm/rules.py` |
+| `.agents/skills/refresh-eval/SKILL.md` | Manifest check, `make eval` twice, diff against `results/offline.json`, README numbers only from commands |
+| `.claude/skills/<name>` | Relative symlinks to the two folders above, for Claude Code |
+| `.claude/agents/approval-auditor.md` | Claude Code subagent; reads the event log and the CRM through `python3 -m crm.review list/dump/show/history` and the data inputs; writes only `out/approval-audit.md` |
+| `tests/extra_dev/dev/` | Extra dev cases in the same three-file layout as `data/dev/`; `tests/test_extra_dev.py` checks them and runs one through the real queue |
+| `docs/examples/` | One worked run of `add-dev-case` and one example audit report |
+
+What the auditor checks, in order: every `written` event has an `approved` event of the same version by a human; the same fields; the approved version is the latest; the sources named exist in the inputs and in the `proposed` event; no `?` was written; the final status allows a write; no CRM record differs from its start without a `written` event; refusals and rejections are counted; test output is quoted when given. Its limits are on the report itself: the log comes from the audited code, and "read-only apart from one file" is an instruction, not a sandbox.

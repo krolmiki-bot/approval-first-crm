@@ -1,0 +1,1 @@
+{"blocking_fields": [], "case_id": "DEVX-001", "category": "clear", "decision": "propose", "expected": {"company_id": "COMPANY-101", "contact_id": "CONTACT-201", "due_date": "2026-05-26", "next_step": "call", "stage": "won"}, "reason": "", "subtype": "full"}

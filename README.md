@@ -4,7 +4,7 @@ A salesperson updates the CRM by hand after every email and call. This repo turn
 
 **Result so far (offline rules, synthetic data):** with a simulated reviewer, 0 wrong writes reach the CRM, while 28 of 34 proposals would have written something wrong if applied directly. The offline rules themselves are a weak baseline (3 of 30 proposals fully right); the model path exists behind a flag and is **not measured** (no key was used).
 
-**Status:** stages A–C of four are built (data, review queue and approval-gated write, offline measurement). Stage D (skills and an auditing agent) is planned. Write path: no proposer and no queue command can write except `approve`; `init` loading the starting state is the only other write.
+**Status:** all four stages (A–D) are built: data, review queue and approval-gated write, offline measurement, and an agent layer (two skills and a read-only auditing agent, see "Working with agents"). Write path: no proposer and no queue command can write except `approve`; `init` loading the starting state is the only other write.
 
 ```mermaid
 flowchart LR
@@ -35,6 +35,7 @@ The proposer sees plain data and has no path to the store; only the approval ste
 - Keeps a queue with versions: a correction makes a new version and writes nothing; approval is bound to the version you saw.
 - Writes the record, the applied-source marker and the audit events in one SQLite transaction, or none of them.
 - `make demo` plays the whole flow with decisions marked `SIMULATED`; `make review` lets you take the decisions yourself.
+- Ships two skills for coding agents (`add-dev-case`, `refresh-eval`) and an auditing agent (`approval-auditor`) that checks a run's log, with a worked example of each in `docs/examples/`.
 
 ## Quickstart
 
@@ -75,6 +76,8 @@ Design decisions (the full list is in `docs/decisions.md`):
 6. **Text in a message is data.** Instructions are flagged and the whole case is out of scope. (`crm/rules.py`)
 7. **Frozen data, answer files apart.** The rules read only inputs and state, never the answer files; every rule pattern must be matched by at least one dev case, and a test enforces it. (`crm/dataset.py`, `tests/test_rules.py`, `data/manifest.sha256`)
 
+8. **The agent layer sits beside the code, not inside it.** Skills and the auditor are plain files for coding agents; none of them is imported by `crm/`, none can write to the CRM, and the skills may not touch the frozen data, the manifests or the rules. New dev cases go to `tests/extra_dev/`, not to the generated `data/dev/`. (`.agents/skills/`, `.claude/agents/`, `tests/extra_dev/`)
+
 Details: `docs/architecture.md`.
 
 ## Results
@@ -85,7 +88,7 @@ Measured on WSL2 Linux, Python 3.12.3, on 4 December 2026, with the offline rule
 |---|---|---|
 | Dev cases / test cases | 20 / 40 | `make check-data` |
 | Data equals the seed output and the manifest | OK | `make check-data` (`manifest: OK`) |
-| Unit tests | 237 passing | `make test` (`Ran 237 tests`, `OK`) |
+| Unit tests | 244 passing (12 December 2026) | `make test` (`Ran 244 tests`, `OK`) |
 | Demo: CRM records changed before decisions | 0 | `make demo` (line `CRM records changed before decisions: 0`) |
 | Field `contact_id` / `company_id` / `due_date` right | 30 / 30 each | `make eval` (`results/offline.json`, `fields`) |
 | Field `stage` right | 9 / 30 | `make eval` |
@@ -139,7 +142,15 @@ Guards, all tested without any API call: the whole run is estimated before the f
 
 ## Working with agents
 
-`AGENTS.md` holds the commands and rules for coding agents, and `CLAUDE.md` points to it. Skills and an auditing agent are planned for a later stage and are not in the repo yet.
+`AGENTS.md` holds the commands and rules for coding agents, and `CLAUDE.md` points to it. The agent layer has two skills and one agent. The skills are the same files for Codex (`.agents/skills/<name>/SKILL.md`) and for Claude Code (`.claude/skills/<name>`, a relative symlink to them). The agent is a Claude Code subagent.
+
+| Name | What it is for | How to use it |
+|---|---|---|
+| `add-dev-case` | Add one synthetic dev case (inputs, starting record, label) and a test, without touching the frozen test set, the holdout, the manifests or `crm/rules.py`. | Ask the coding agent: "use the add-dev-case skill to add a case where ...". The case lands in `tests/extra_dev/dev/`, the test in `tests/test_extra_dev.py`; `make test`, `make check-data` and `make eval` must stay green and `results/offline.json` unchanged. Worked run: `docs/examples/add-dev-case-run.md`. |
+| `refresh-eval` | Re-run the offline measurement, compare it with the tracked `results/`, and update README numbers only with figures a command reproduces. | Ask: "use the refresh-eval skill". It checks `make check-data` first, runs `make eval` twice (identical bytes), diffs `results/offline.json`, and edits README lines only where a number moved. Not run as an example, because with the rules frozen nothing moves: the expected result is an empty diff. |
+| `approval-auditor` (agent) | Check a run's log: every CRM write has an approval of the same version, a real source, and no unknown value; no record changed without an event. | After `make demo` (or `make review`), ask Claude Code: "use the approval-auditor agent on out/demo.sqlite". It reads the queue through `python3 -m crm.review ... list\|dump\|show\|history`, and writes only `out/approval-audit.md` (not tracked). Example report: `docs/examples/approval-audit-example.md`. |
+
+What the layer does not do: the auditor's limits (read-only apart from one file, no `approve`/`reject`/`correct`) are written in its instructions, not enforced by a permission rule; and the log it checks comes from the same code, so the audit is a consistency check, not an independent proof. The skills were each followed once by an AI agent offline; the auditor was run once, on the `make demo` database, by an AI agent that read its instructions (see the example page for how).
 
 ## Limits
 
@@ -152,12 +163,13 @@ Guards, all tested without any API call: the whole run is estimated before the f
 7. A message with a recognised instruction is sent to a human as out of scope as a whole, even if it also contains a real update. Safe, but it costs the human a step.
 8. The simulated reviewer has the expected answers; it measures how the queue behaves under perfect control, not how well a person decides.
 9. The model path was never run against the live API (no key); its request shape and cost figures are unverified until a measured run.
-10. Before any client use: real-data permissions, retention and a real CRM adapter would have to be added and tested.
+10. The agent layer is small and was exercised once each, on synthetic data. The auditor reports on one SQLite log; it does not know whether a human really decided (the actor kind is a label), and its read-only rule is an instruction, not a sandbox.
+11. Before any client use: real-data permissions, retention and a real CRM adapter would have to be added and tested.
 
 ---
 
 ## Who did what
 
 - **The owner (a person):** chose the task, wrote down the acceptance criteria and the limits (synthetic data only, no paid calls without a go-ahead, nothing published without a named approval), and accepted each build stage.
-- **AI agents (Claude Code):** wrote the code, the tests, the data generator, the stage gates and the documentation; a separate agent wrote the hidden holdout set and another checked its labels; independent agent reviews checked every stage.
+- **AI agents (Claude Code):** wrote the code, the tests, the data generator, the stage gates, the skills, the auditing agent and the documentation; a separate agent wrote the hidden holdout set and another checked its labels; independent agent reviews checked every stage.
 - **Checked by:** the unit tests, the stage gates, the data manifest and the reproducible results above. No person reviewed the code line by line, and no person labelled or checked the holdout set.

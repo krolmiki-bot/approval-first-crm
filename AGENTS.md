@@ -41,8 +41,11 @@ Instructions for coding agents (Claude Code, Codex) working in this repository.
 - `results/offline.json` — the tracked output of `make eval`
 - `data/generate.py` — deterministic generator; `data/{dev,test}/` — frozen cases; `data/manifest.sha256`
 - `crm/` — `schema.py` (records, proposal validation), `store.py` (adapter interface + SQLite, transactions), `rules.py` (offline proposer), `mock_provider.py` (test double), `review_queue.py` (queue, versions, approval, trail), `review.py` (CLI and `make review`), `demo.py`, `dataset.py`, `checkdata.py`, `eval.py` (metrics and the simulated reviewer; the only reader of the answer files besides `checkdata.py` and the tests), `llm_provider.py` (model provider, lazy SDK import, cost guard), `llm_cli.py` (`eval-llm`, `demo-llm`), `cost_estimate.py`
-- `tests/` — unittest suite
+- `tests/` — unittest suite; `tests/extra_dev/dev/` — extra synthetic dev cases (same layout as `data/dev/`), checked by `tests/test_extra_dev.py`
 - `docs/architecture.md`, `docs/decisions.md`
 
 ## Skills and agents
-None yet; they arrive in a later stage and will be listed here.
+- `add-dev-case` (`.agents/skills/add-dev-case/`) — add one synthetic dev case and a test in `tests/extra_dev/`; never touches `data/`, `holdout/`, manifests or `crm/rules.py`.
+- `refresh-eval` (`.agents/skills/refresh-eval/`) — manifest check, `make eval`, compare with `results/`, update README numbers only from commands.
+- `approval-auditor` (`.claude/agents/approval-auditor.md`) — audits an event log after `make demo` or `make review`; writes only `out/approval-audit.md`; does not approve or change data.
+- Skills live in `.agents/skills/`; `.claude/skills/<name>` are relative symlinks. Change only `.agents/skills/`.
