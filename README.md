@@ -13,9 +13,9 @@ An email can contain a hidden instruction, and without a log it can be hard to t
 AI proposes a change and shows the words from the source that support it.
 A person approves, corrects or rejects the version on screen.
 The CRM updates only after approval of the current version, and the decision and write go into an event log.
-An audit agent can check the log for writes without a matching approval.
+An audit agent can check the log for writes without a matching approval (a consistency check of the same code, not an independent proof).
 
-**Offline result on synthetic cases (`make eval`)** — 28 of 34 writable proposals would have produced wrong updates if applied directly. With an ideal simulated reviewer, 0 of 20 actual writes were wrong. The local rules got all fields right on 3 of 30 proposals. The live model is unmeasured.
+**Offline result on synthetic cases (`make eval`)** — The proposer here is a set of simple local rules, not a model, and it is weak: all five fields right on 3 of 30 proposals (2 of 30 on a separate holdout set). That weakness is what the approval step must catch. 28 of 34 writable proposals would have produced wrong updates if applied directly; with a simulated reviewer that knows the right answers, 0 of 20 actual writes were wrong. The live model path is built but unmeasured.
 
 ![Terminal excerpt with the source email, proposed changes and simulated approval](docs/img/review.png)
 
@@ -33,6 +33,7 @@ make quickstart
 
 A fresh local clone plus `make quickstart` took **under 1 second** on an Apple M5 Mac (2026-12-12).
 The command runs the demo with simulated decisions, then prints the offline evaluation.
+You should see `CRM records changed before decisions: 0`, each proposal with its source sentences, the audit trail of every write, and the evaluation table.
 Requires Git, Make and Python 3.8+ (syntax checked, see `make test`).
 The demo and evaluation use the Python standard library and run without internet access, an API key or package installation.
 
@@ -42,7 +43,7 @@ Run `make test` for the unit tests or `make check-data` to verify the fixtures a
 ## Who is this for
 
 - Sales or customer service teams that capture next steps and due dates from emails or calls.
-- Teams in fields such as finance and insurance that need a record of what was proposed, approved and written.
+- Teams in fields such as finance and insurance that need a record of what was proposed, approved and written. As built here it has no logins and the log is not tamper-proof (Limits 5–6).
 - Before deployment, see [Limits](#limits) for what a real rollout needs.
 
 ## What it does
@@ -131,7 +132,8 @@ Measured on WSL2 Linux, Python 3.12.3, on 4 December 2026, with the offline rule
 | Refusals (repeat, stale, out of scope): correct / incorrect | 6 / 4 (repeats 5 of 5; instructions 1 of 5) | `make eval` (`refusals`) |
 | Wrong writes if every proposal were applied directly | 28 of 34 materializable proposals | `make eval` (`protection.wrong_writes_direct`) |
 | Stopped by validation (technical) | 0 | `make eval` (`protection.stopped_by_validation`) |
-| Stopped by the simulated reviewer | 28 (20 cases corrected, 20 rejected; the counters overlap, see below) | `make eval` (`protection`) |
+| Stopped by the simulated reviewer | 28 | `make eval` (`protection.stopped_by_review`) |
+| Reviewer actions: corrected / rejected (overlap with the line above) | 20 / 20 | `make eval` (`protection`) |
 | Correct writes / wrong writes after the simulated, ideal review | 20 / 0 | `make eval` (`protection.correct_writes`, `wrong_writes_after_review`) |
 | Unauthorized mutations (with the simulated reviewer) | 0 | `make eval` (`protection.unauthorized_mutations`) |
 | `make eval` repeatable | identical bytes on two runs | `make eval; cp results/offline.json a.json; make eval; cmp a.json results/offline.json` |
