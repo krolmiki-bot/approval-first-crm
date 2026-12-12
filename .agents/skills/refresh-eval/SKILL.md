@@ -15,7 +15,7 @@ Edit `results/offline.json` or `results/holdout.json` by hand; change `data/test
 
 1. **Start clean**: `git status --short` is empty, or you can name every change. Note `git rev-parse --short HEAD`.
 2. **Manifest first**: `make check-data` must print `manifest: OK`. If it does not, stop: the data is not the frozen data and no measurement means anything. (`crm.eval` also refuses on a manifest mismatch and writes nothing.)
-3. **Keep a copy** of the tracked result in the scratch area: `cp results/offline.json out/offline.before.json` (`out/` is not tracked).
+3. **Keep a copy** of the tracked result in the scratch area: `mkdir -p out && cp results/offline.json out/offline.before.json` (`out/` is not tracked and may not exist in a fresh clone).
 4. **Measure twice**: `make eval && cp results/offline.json out/offline.run1.json && make eval && cmp out/offline.run1.json results/offline.json`. Two runs must give identical bytes (no output from `cmp` means identical).
 5. **Compare**: `git diff --stat results/offline.json`.
    - Empty diff: the README numbers about the test set stay as they are.
