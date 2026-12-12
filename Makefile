@@ -1,4 +1,4 @@
-.PHONY: eval-holdout setup setup-llm generate check-data demo review test eval eval-llm demo-llm cost-estimate
+.PHONY: eval-holdout setup setup-llm generate check-data demo review test eval eval-llm demo-llm cost-estimate quickstart
 
 PYTHON ?= python3
 # Syntax-checked for Python 3.8+ and tested on 3.12.3; older interpreters get a clear message.
@@ -19,6 +19,8 @@ check-data:
 
 demo:
 	@$(PYTHON) -m crm.demo
+
+quickstart: demo eval
 
 review:
 	@$(PYTHON) -m crm.review --db out/review.sqlite interactive --set dev

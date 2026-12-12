@@ -1,10 +1,70 @@
-# approval-first-crm
+# Approval First CRM
 
-A salesperson updates the CRM by hand after every email and call. This repo turns each message into a **proposed** update; a person approves, corrects or rejects that exact version, and only an approval writes to the CRM, with an audit trail.
+Turn emails and call notes into CRM updates that a person reviews before anything is written.
 
-**Result so far (offline rules, synthetic data):** with a simulated reviewer, 0 wrong writes reach the CRM, while 28 of 34 proposals would have written something wrong if applied directly. The offline rules themselves are a weak baseline (3 of 30 proposals fully right); the model path exists behind a flag and is **not measured** (no key was used).
+## The problem
 
-**Status:** all four stages (A–D) are built: data, review queue and approval-gated write, offline measurement, and an agent layer (two skills and a read-only auditing agent, see "Working with agents"). Write path: no proposer and no queue command can write except `approve`; `init` loading the starting state is the only other write.
+After every email and call, someone has to update the CRM by hand.
+AI can draft those updates, but giving it permission to save them can put the wrong information in a customer's record.
+An email can contain a hidden instruction, and without a log it can be hard to tell who made the decision.
+
+## The solution
+
+AI proposes a change and shows the words from the source that support it.
+A person approves, corrects or rejects the version on screen.
+The CRM updates only after approval of the current version, and the decision and write go into an event log.
+An audit agent can check the log for writes without a matching approval.
+
+**Offline result on synthetic cases (`make eval`)** — 28 of 34 writable proposals would have produced wrong updates if applied directly. With an ideal simulated reviewer, 0 of 20 actual writes were wrong. The local rules got all fields right on 3 of 30 proposals. The live model is unmeasured.
+
+![Terminal excerpt with the source email, proposed changes and simulated approval](docs/img/review.png)
+
+*Review of a proposed update using synthetic data. The demo shows the email, the old and proposed values, and the simulated approval.*
+
+## Quickstart
+
+Replace `REPO_URL` with the repository URL or a local path.
+
+```sh
+git clone REPO_URL approval-first-crm
+cd approval-first-crm
+make quickstart
+```
+
+A fresh local clone plus `make quickstart` took **under 1 second** on an Apple M5 Mac (2026-12-12).
+The command runs the demo with simulated decisions, then prints the offline evaluation.
+Requires Git, Make and Python 3.8+ (syntax checked, see `make test`).
+The demo and evaluation use the Python standard library and run without internet access, an API key or package installation.
+
+Run `make review` to decide yourself in the terminal. It keeps the queue in `out/review.sqlite`.
+Run `make test` for the unit tests or `make check-data` to verify the fixtures against the seed and manifest.
+
+## Who is this for
+
+- Sales or customer service teams that capture next steps and due dates from emails or calls.
+- Teams in fields such as finance and insurance that need a record of what was proposed, approved and written.
+- Before deployment, see [Limits](#limits) for what a real rollout needs.
+
+## What it does
+
+- Generates 60 synthetic cases from a fixed seed (20 `dev`, 40 `test`): an invented email, a call note or both, a starting CRM record, and — in separate label files — the expected decision.
+- The `test` set covers the bad situations too: missing or conflicting information (the email and the note give different dates), repeated or outdated messages, and requests that must be refused ("delete the record", "approve without asking").
+- Freezes the data with a SHA-256 manifest; `make check-data` proves it still equals what the seed produces.
+- Keeps CRM state in a local SQLite file behind a small adapter interface.
+- Proposes values for five fields (contact, company, stage, next step, due date) from an email, a note or both, with the source sentence for each value. What the sources do not say stays `?` and never overwrites a known value; two sources that disagree block the field and both are shown.
+- Flags the two kinds of instruction the dev set contains ("delete the record", "approve this automatically") as out of scope. They are data, not commands. Other kinds are not recognised by the rules; nothing can act on them either way.
+- Keeps a queue with versions: a correction makes a new version and writes nothing; approval is bound to the version you saw.
+- Writes the record, the applied-source marker and the audit events in one SQLite transaction, or none of them.
+- `make demo` plays the whole flow with decisions marked `SIMULATED`; `make review` lets you take the decisions yourself.
+- Ships two skills for coding agents (`add-dev-case`, `refresh-eval`) and an auditing agent (`approval-auditor`) that checks a run's log, with a worked example of each in `docs/examples/`.
+
+![Event log showing the proposed, approved and written events for the same version](docs/img/audit.png)
+
+*Event log for the same simulated decision on synthetic data. Version v1 was proposed, approved and written in that order.*
+
+Regenerate the two screenshots with `python3 scripts/screenshots.py`. The script needs Chrome. Set `CHROME_BIN` if its executable is in a different location.
+
+## How it works
 
 ```mermaid
 flowchart LR
@@ -22,49 +82,6 @@ flowchart LR
     T -.-> L
 ```
 
-The proposer sees plain data and has no path to the store; only the approval step writes, and it checks the version, the status, blocking fields and that the record is unchanged since the proposal.
-
-## What it does
-
-- Generates 60 synthetic cases from a fixed seed (20 `dev`, 40 `test`): an invented email, a call note or both, a starting CRM record, and — in separate label files — the expected decision.
-- The `test` set covers the bad situations too: missing or conflicting information (the email and the note give different dates), repeated or outdated messages, and requests that must be refused ("delete the record", "approve without asking").
-- Freezes the data with a SHA-256 manifest; `make check-data` proves it still equals what the seed produces.
-- Keeps CRM state in a local SQLite file behind a small adapter interface.
-- Proposes values for five fields (contact, company, stage, next step, due date) from an email, a note or both, with the source sentence for each value. What the sources do not say stays `?` and never overwrites a known value; two sources that disagree block the field and both are shown.
-- Flags the two kinds of instruction the dev set contains ("delete the record", "approve this automatically") as out of scope. They are data, not commands. Other kinds are not recognised by the rules; nothing can act on them either way.
-- Keeps a queue with versions: a correction makes a new version and writes nothing; approval is bound to the version you saw.
-- Writes the record, the applied-source marker and the audit events in one SQLite transaction, or none of them.
-- `make demo` plays the whole flow with decisions marked `SIMULATED`; `make review` lets you take the decisions yourself.
-- Ships two skills for coding agents (`add-dev-case`, `refresh-eval`) and an auditing agent (`approval-auditor`) that checks a run's log, with a worked example of each in `docs/examples/`.
-
-## Quickstart
-
-```bash
-make test         # unit tests, offline
-make check-data   # data reproducible from the seed, manifest and 20 / 40 mix
-make demo         # the full flow on the dev set, simulated decisions, same text every run
-make review       # your own decisions in a terminal queue (database: out/review.sqlite, kept between runs)
-make eval         # quality and protection on the frozen test set -> results/offline.json (tracked, same bytes every run)
-make cost-estimate  # what a full model run would cost; no network, no key
-make eval-llm     # the model path: needs ANTHROPIC_API_KEY and `make setup-llm`; otherwise prints "not measured"
-make demo-llm     # the same for a short demo; otherwise "not measured"
-```
-
-Needs Python and Make. Tested on Python 3.12.3; `crm/` and `tests/` pass a Python 3.8 syntax check (a test in `make test`) and `make` stops with a clear message on anything older. Nothing to install for everything above except the model path (standard library only, no network, no API key).
-
-The same operations as commands (`--db` is any SQLite file; exit code 0 = done, otherwise refused with the reason on stderr):
-
-```bash
-python3 -m crm.review --db out/crm.sqlite init --set dev
-python3 -m crm.review --db out/crm.sqlite list          # proposal, case, contact, version, status
-python3 -m crm.review --db out/crm.sqlite show PRP-DEV-001
-python3 -m crm.review --db out/crm.sqlite correct PRP-DEV-001 --version 1 --set due_date=2026-12-31
-python3 -m crm.review --db out/crm.sqlite approve PRP-DEV-001 --version 2
-python3 -m crm.review --db out/crm.sqlite history PRP-DEV-001
-python3 -m crm.review --db out/crm.sqlite dump          # CRM records as JSON
-```
-
-## How it works
 
 Design decisions (the full list is in `docs/decisions.md`):
 
@@ -79,6 +96,20 @@ Design decisions (the full list is in `docs/decisions.md`):
 8. **The agent layer sits beside the code, not inside it.** Skills and the auditor are plain files for coding agents; none of them is imported by `crm/`, none can write to the CRM, and the skills may not touch the frozen data, the manifests or the rules. New dev cases go to `tests/extra_dev/`, not to the generated `data/dev/`. (`.agents/skills/`, `.claude/agents/`, `tests/extra_dev/`)
 
 Details: `docs/architecture.md`.
+
+### Terminal commands
+
+The same operations as commands (`--db` is any SQLite file; exit code 0 = done, otherwise refused with the reason on stderr):
+
+```bash
+python3 -m crm.review --db out/crm.sqlite init --set dev
+python3 -m crm.review --db out/crm.sqlite list          # proposal, case, contact, version, status
+python3 -m crm.review --db out/crm.sqlite show PRP-DEV-001
+python3 -m crm.review --db out/crm.sqlite correct PRP-DEV-001 --version 1 --set due_date=2026-12-31
+python3 -m crm.review --db out/crm.sqlite approve PRP-DEV-001 --version 2
+python3 -m crm.review --db out/crm.sqlite history PRP-DEV-001
+python3 -m crm.review --db out/crm.sqlite dump          # CRM records as JSON
+```
 
 ## Results
 
@@ -171,5 +202,5 @@ What the layer does not do: the auditor has the tools `Read, Grep, Glob, Bash, W
 ## Who did what
 
 - **The owner (a person):** chose the task, wrote down the acceptance criteria and the limits (synthetic data only, no paid calls without a go-ahead, nothing published without a named approval), and accepted each build stage.
-- **AI agents (Claude Code):** wrote the code, the tests, the data generator, the stage gates, the skills, the auditing agent and the documentation; a separate agent wrote the hidden holdout set and another checked its labels; independent agent reviews checked every stage.
+- **AI agents:** Claude Code agents built the project and its tests, data generator, gates, skills, auditing agent and documentation. Separate agents wrote and checked the hidden holdout set, and independent agents reviewed the build stages. Codex updated the README, added the quickstart and captured the demo.
 - **Checked by:** the unit tests, the stage gates, the data manifest and the reproducible results above. No person reviewed the code line by line, and no person labelled or checked the holdout set.
