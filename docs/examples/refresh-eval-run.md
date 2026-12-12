@@ -1,6 +1,6 @@
 # Worked run: refresh-eval
 
-How it was produced: the steps of `.agents/skills/refresh-eval/SKILL.md` were followed once, by hand, in a fresh `git clone` of commit `c423e96` (no `.venv`, no `out/`), offline and without an API key. With the rules frozen nothing is expected to move, so the expected result is an empty diff; that is what the run shows.
+How it was produced: the steps of `.agents/skills/refresh-eval/SKILL.md` were followed once, step by step by an AI agent (the project lead), in a fresh `git clone` of commit `c423e96` (no `.venv`, no `out/`), offline and without an API key. With the rules frozen nothing is expected to move, so the expected result is an empty diff; that is what the run shows.
 
 | Step | Command | Output |
 |---|---|---|
