@@ -2,6 +2,8 @@
 
 Turn emails and call notes into CRM updates that a person reviews before anything is written.
 
+**What this repo shows:** nothing is written to the CRM until a person approves the exact version they saw (`make demo` prints `CRM records changed before decisions: 0`). **What it does not show yet:** good extraction — the bundled rules are a weak baseline and the model path has not been run (numbers below).
+
 ## The problem
 
 After every email and call, someone has to update the CRM by hand.
@@ -46,15 +48,13 @@ flowchart LR
 
 ## Quickstart
 
-Replace `REPO_URL` with the repository URL or a local path.
-
 ```sh
-git clone REPO_URL approval-first-crm
+git clone https://github.com/krolmiki-bot/approval-first-crm.git
 cd approval-first-crm
 make quickstart
 ```
 
-A fresh local clone plus `make quickstart` took **under 1 second** on an Apple M5 Mac (2026-12-12).
+`git clone` from GitHub plus `make quickstart` took **about 1 second** on an Apple M5 Mac (2026-12-16).
 The command runs the demo with simulated decisions, then prints the offline evaluation.
 You should see `CRM records changed before decisions: 0`, each proposal with its source sentences, the audit trail of every write, and the evaluation table.
 Requires Git, Make and Python 3.8+ (syntax checked, see `make test`).
