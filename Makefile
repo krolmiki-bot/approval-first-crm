@@ -1,4 +1,7 @@
-.PHONY: eval-holdout setup setup-llm generate check-data demo review test eval eval-llm demo-llm cost-estimate quickstart
+.PHONY: eval-holdout setup setup-llm generate check-data demo review test eval eval-llm demo-llm cost-estimate quickstart try
+
+# Keep command-line input paths out of make's automatic recursive export.
+unexport EMAIL NOTE
 
 PYTHON ?= python3
 # Syntax-checked for Python 3.8+ and tested on 3.12.3; older interpreters get a clear message.
@@ -21,6 +24,12 @@ demo:
 	@$(PYTHON) -m crm.demo
 
 quickstart: demo eval
+
+# Pass paths literally via the environment, without expanding them as make or shell code.
+try: export CRM_TRY_EMAIL := $(value EMAIL)
+try: export CRM_TRY_NOTE := $(value NOTE)
+try:
+	@$(PYTHON) -m crm.try_email
 
 review:
 	@$(PYTHON) -m crm.review --db out/review.sqlite interactive --set dev

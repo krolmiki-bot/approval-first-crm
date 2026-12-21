@@ -6,6 +6,7 @@ Instructions for coding agents (Claude Code, Codex) working in this repository.
 - `make test` — offline unit tests (`unittest`, standard library only, no network, no API key)
 - `make check-data` — regenerates the data from the seed, compares it with `data/` and `data/manifest.sha256`, checks the 20 dev / 40 test mix
 - `make demo` — the whole flow on the dev set with `SIMULATED` decisions; must print `CRM records changed before decisions: 0` and give identical text on two runs
+- `make try EMAIL=<file> [NOTE=<file>]` — offline rules on UTF-8 message bodies against a fictional contact; saves to `out/try.sqlite` without deciding or applying proposals
 - `make review` — interactive review queue (database `out/review.sqlite`, kept between runs; delete it to start over)
 - `python3 -m crm.review --db <file> init|ingest|list|show|correct|approve|reject|history|dump` — the same operations as commands
 - `make eval` — quality and protection on the frozen test set (manifest checked first) -> `results/offline.json`, tracked; no times or paths in it, so a second run must give identical bytes
@@ -49,3 +50,8 @@ Instructions for coding agents (Claude Code, Codex) working in this repository.
 - `refresh-eval` (`.agents/skills/refresh-eval/`) — manifest check, `make eval`, compare with `results/`, update README numbers only from commands.
 - `approval-auditor` (`.claude/agents/approval-auditor.md`) — audits an event log after `make demo` or `make review`; writes only `out/approval-audit.md`; does not approve or change data.
 - Skills live in `.agents/skills/`; `.claude/skills/<name>` are relative symlinks. Change only `.agents/skills/`.
+
+## Lessons
+
+- [2026-12-21, make try] Target-specific `override export` broke parsing on GNU Make 3.81 → separate environment names and explicit unexport keep input paths literal under that version → verify with `python3 -m unittest tests.test_try_email -v`.
+- [2026-12-21, README] Shortening the results prose broke the documented metrics and limits assertions → preserve the tested phrases without line wraps → before the full suite, run `python3 -m unittest tests.test_eval.ReadmeConsistencyTests`.
