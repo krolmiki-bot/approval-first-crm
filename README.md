@@ -3,6 +3,7 @@
 For sales and support teams that want human approval before AI-proposed changes reach the CRM.
 This demo drafts changes with source quotes and applies only the version a person approves.
 It does not connect to a live CRM or mailbox.
+Today it demonstrates the approval gate, not a CRM autopilot: the bundled rules are a weak baseline, so most proposals need a person to fill in or fix a field (measured under Results, `make eval`).
 
 ## The problem
 
