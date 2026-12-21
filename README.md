@@ -82,7 +82,7 @@ The same CLI exposes `correct`, `reject` and `dump`. Run `python3 -m crm.review 
 ## Results
 
 The rules got all five fields right in **3 of 30** test proposals and **2 of 30** holdout proposals.
-If applied directly, **28 of 34** materializable test proposals would have produced wrong updates.
+If applied directly, **28 of 34** materializable test proposals would have produced wrong updates. The 34 are the 30 expected-proposal cases plus 4 instructions that were not recognised; the count runs on a copy and nothing is executed.
 The reviewer uses the answer key, making this a simulation of perfect control.
 
 Measured on WSL2 Linux, Python 3.12.3, on 4 December 2026.
@@ -139,7 +139,7 @@ it. Its manifest preceded the first run; the rules were frozen at `e4dfc02`.
 
 `make eval-llm` and `make demo-llm` use the same queue and validation with `claude-haiku-5-5`.
 They require the optional SDK (`make setup-llm`) and `ANTHROPIC_API_KEY`; without a key they report
-`not measured`. The live request shape and cost remain unverified.
+`not measured`. No key was used in this repo and no paid call was made, so the live request shape and cost remain unverified.
 
 `make cost-estimate` gives **$0.0186 for 40 cases**, offline. The estimate method, pricing assumptions
 and run limit are in [design decisions](docs/decisions.md) and `config/llm.json`. The code estimates
@@ -164,3 +164,9 @@ with unit tests, stage gates and reproducible offline measurements. Independent 
 - Local SQLite, one operator, no login or roles. The audit trail records actor kind and version. It is editable
   by anyone with database access and has no automatic undo. The audit agent checks consistency of that same log.
 - Before a client rollout, validate on representative messages and add a real adapter, access controls and retention.
+
+## Who did what
+
+- **The owner (a person):** chose the task, wrote down the acceptance criteria and the limits (synthetic data only, no paid calls without a go-ahead, nothing published without a named approval), and accepted each build stage.
+- **AI agents:** Claude Code agents built the project and its tests, data generator, gates, skills, auditing agent and documentation. Separate agents wrote and checked the hidden holdout set, and independent agents reviewed the build stages. Codex updated the README, added the quickstart and captured the demo.
+- **Checked by:** the unit tests, the stage gates, the data manifest and the reproducible results above. No person reviewed the code line by line, and no person labelled or checked the holdout set.
