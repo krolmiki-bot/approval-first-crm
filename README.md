@@ -159,7 +159,7 @@ The owner accepted the scope and build stages. Coding agents built and tested th
 - `make demo-llm` and `make eval-llm` send synthetic message text, source metadata and selected CRM state to the paid Anthropic API by default. The CLI reads the key only from the `ANTHROPIC_API_KEY` environment variable.
 - Demo and review queues use Git-ignored SQLite files under `out/`. `make try` saves the input text there too, so use redacted copies.
 - Applying a proposal requires explicit approval of the current version and a matching record snapshot. The write and its audit events commit together.
-- The configured pre-commit hook uses Gitleaks when installed. CI runs tests and fixture checks.
+- The pre-commit hook runs Gitleaks and fails if Gitleaks is not installed. CI runs tests and fixture checks.
 - See [Limits](#limits) for local access and audit trail constraints.
 
 ## Limits
