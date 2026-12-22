@@ -138,22 +138,29 @@ it. Its manifest preceded the first run; the rules were frozen at `e4dfc02`.
 
 ## Model path (not measured)
 
-`make eval-llm` and `make demo-llm` use the same queue and validation with `claude-haiku-5-5`.
-They require the optional SDK (`make setup-llm`) and `ANTHROPIC_API_KEY`; without a key they report
-`not measured`. No key was used in this repo and no paid call was made, so the live request shape and cost remain unverified.
+`make eval-llm` and `make demo-llm` use the same queue and validation with `claude-haiku-5-5` and report `not measured` without a key.
+No key was used in this repo and no paid call was made, so the live request shape and cost remain unverified.
 
-`make cost-estimate` gives **$0.0186 for 40 cases**, offline. The estimate method, pricing assumptions
-and run limit are in [design decisions](docs/decisions.md) and `config/llm.json`. The code estimates
-the full run before calling, tracks reported usage, and blocks invalid responses in the queue.
+`make cost-estimate` gives **$0.0186 for 40 cases**, offline. See [design decisions](docs/decisions.md) and `config/llm.json` for assumptions and the run limit.
+The code estimates the full run before calling, tracks reported usage, and blocks invalid responses in the queue.
 
 ## Working with agents
 
-The owner set the scope and accepted the build stages. Coding agents built the project and tested it
-with unit tests, stage gates and reproducible offline measurements. Independent agents reviewed the stages.
+The owner accepted the scope and build stages. Coding agents built and tested the project with unit tests, stage gates and offline measurements. Independent agents reviewed the stages.
 
 - Ask Codex or Claude Code to use `add-dev-case` to add a synthetic dev case and test. [Worked example](docs/examples/add-dev-case-run.md).
 - Ask Codex or Claude Code to use `refresh-eval` to check the manifest and compare repeated results. [Worked example](docs/examples/refresh-eval-run.md).
 - Ask Claude Code to use `approval-auditor` on `out/demo.sqlite` after `make demo` to match writes to approvals. [Example report](docs/examples/approval-audit-example.md).
+
+## Security
+
+- Bundled fixtures are synthetic. Keep real personal and customer data out of fixtures.
+- `make demo`, `make review`, `make try` and `make eval` run offline. `make setup-llm` downloads the optional Anthropic SDK.
+- `make demo-llm` and `make eval-llm` send synthetic message text, source metadata and selected CRM state to the paid Anthropic API by default. The CLI reads the key only from the `ANTHROPIC_API_KEY` environment variable.
+- Demo and review queues use Git-ignored SQLite files under `out/`. `make try` saves the input text there too, so use redacted copies.
+- Applying a proposal requires explicit approval of the current version and a matching record snapshot. The write and its audit events commit together.
+- The configured pre-commit hook uses Gitleaks when installed. CI runs tests and fixture checks.
+- See [Limits](#limits) for local access and audit trail constraints.
 
 ## Limits
 
