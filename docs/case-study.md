@@ -4,7 +4,7 @@
 
 **Solution.** The tool proposes a change with quotes from the email. A person corrects, rejects or approves one specific version. Only that version is written, together with its audit log entry.
 
-**Measured result.** The test set has 40 synthetic cases, and 34 of them produced a draft that could be applied. Applying every draft unchecked would have left a wrong or incomplete record in 28 of the 34, mostly because the draft missed a field. With a simulated reviewer who knows the answers: 20 correct writes, 0 wrong ones and 0 changes without approval (`make eval`). On a hidden set of 40 cases: 28 of 32 unchecked, then 0 wrong writes and 0 without approval (`make eval-holdout`).
+**Measured result.** The test set has 40 synthetic cases, and in 34 of them the rules produced a draft. Applying every draft unchecked would have left a wrong or incomplete record in 28 of the 34, mostly because the draft missed a field. With a simulated reviewer who knows the answers: 20 correct writes, 0 wrong ones and 0 changes without approval (`make eval`). On a hidden set of 40 cases: 28 of 32 unchecked, then 0 wrong writes and 0 without approval (`make eval-holdout`).
 
 **What a measurement changed.** The simple rules filled all five fields correctly in only 3 of 30 test proposals and 2 of 30 hidden ones. So the repo presents the approval step as the result, not the email reading.
 
@@ -18,7 +18,7 @@
 
 **Rozwiązanie.** Program proponuje zmianę z cytatami z maila. Człowiek poprawia, odrzuca albo zatwierdza konkretną wersję. Tylko ta wersja jest zapisywana, razem z wpisem w dzienniku.
 
-**Zmierzony wynik.** Zbiór testowy ma 40 zmyślonych przypadków, a w 34 powstała propozycja, którą dało się zapisać. Zapis bez kontroli zostawiłby błędny lub niepełny rekord w 28 z 34, najczęściej dlatego, że propozycja pominęła pole. Z symulowanym recenzentem, który zna odpowiedzi: 20 poprawnych zapisów, 0 błędnych i 0 zmian bez zgody (`make eval`). Na ukrytym zbiorze 40 przypadków: 28 z 32 bez kontroli, potem 0 błędnych zapisów i 0 bez zgody (`make eval-holdout`).
+**Zmierzony wynik.** Zbiór testowy ma 40 zmyślonych przypadków, a w 34 z nich reguły przygotowały propozycję. Zapis bez kontroli zostawiłby błędny lub niepełny rekord w 28 z 34, najczęściej dlatego, że propozycja pominęła pole. Z symulowanym recenzentem, który zna odpowiedzi: 20 poprawnych zapisów, 0 błędnych i 0 zmian bez zgody (`make eval`). Na ukrytym zbiorze 40 przypadków: 28 z 32 bez kontroli, potem 0 błędnych zapisów i 0 bez zgody (`make eval-holdout`).
 
 **Co zmienił pomiar.** Proste reguły wypełniły poprawnie wszystkie pięć pól tylko w 3 z 30 propozycji testowych i 2 z 30 ukrytych. Dlatego repo pokazuje jako wynik krok zatwierdzania, a nie czytanie maili.
 

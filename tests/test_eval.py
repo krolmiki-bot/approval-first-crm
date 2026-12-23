@@ -393,10 +393,17 @@ class ReadmeConsistencyTests(unittest.TestCase):
         self.assertIn(f"| {direct} | {held} |", readme)
         case = (ROOT / "docs" / "case-study.md").read_text()
         total, rest = r['protection']['wrong_writes_direct'], r['protection']['materializable_proposals']
-        self.assertIn(f"{total} of the {rest}", case)
-        self.assertIn(held, case)
-        for text in (f"{total} z {rest}", held.replace(" of ", " z ")):
-            self.assertIn(text, case)
+        plain, held_plain = full.replace(" / ", " of "), held_full.replace(" / ", " of ")
+        written = r["protection"]["correct_writes"]
+        # Exact counts, so a second mention cannot hide a wrong number in the first.
+        for text, times in ((f"{total} of the {rest}", 1), (direct, 1), (held, 1), (plain, 1), (held_plain, 1),
+                            (direct.replace(" of ", " z "), 2), (held.replace(" of ", " z "), 1),
+                            (plain.replace(" of ", " z "), 1), (held_plain.replace(" of ", " z "), 1),
+                            (f"{written} correct writes", 1), (f"{written} poprawnych zapisów", 1)):
+            self.assertEqual(case.count(text), times, text)
+        for result in (r, h):  # the zeros stated in README and the case study
+            self.assertEqual(result["protection"]["wrong_writes_after_review"], 0)
+            self.assertEqual(result["protection"]["unauthorized_mutations"], 0)
         self.assertIn(f"{sum(r['field_errors'].values())} of them", readme)
         for name in ("stage", "next_step"):
             self.assertIn(f"{r['fields'][name]['correct']} / {r['fields'][name]['total']}", details)
