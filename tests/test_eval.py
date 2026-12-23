@@ -384,6 +384,19 @@ class ReadmeConsistencyTests(unittest.TestCase):
         for text in (readme, details):
             self.assertIn(full, text)
             self.assertIn(direct, text)
+        h = json.loads((ROOT / "results" / "holdout.json").read_text())
+        held = f"{h['protection']['wrong_writes_direct']} of {h['protection']['materializable_proposals']}"
+        held_full = f"{h['full_proposal']['count']} / {h['full_proposal']['total']}"
+        for bold in (full.replace(" / ", " of "), held_full.replace(" / ", " of "), direct):
+            self.assertIn(f"**{bold}**", readme)
+        self.assertIn(f"| {full} | {held_full} |", readme)
+        self.assertIn(f"| {direct} | {held} |", readme)
+        case = (ROOT / "docs" / "case-study.md").read_text()
+        total, rest = r['protection']['wrong_writes_direct'], r['protection']['materializable_proposals']
+        self.assertIn(f"{total} of the {rest}", case)
+        self.assertIn(held, case)
+        for text in (f"{total} z {rest}", held.replace(" of ", " z ")):
+            self.assertIn(text, case)
         self.assertIn(f"{sum(r['field_errors'].values())} of them", readme)
         for name in ("stage", "next_step"):
             self.assertIn(f"{r['fields'][name]['correct']} / {r['fields'][name]['total']}", details)

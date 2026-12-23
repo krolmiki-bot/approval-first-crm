@@ -90,7 +90,7 @@ The same CLI exposes `correct`, `reject` and `dump`. Run `python3 -m crm.review 
 ## Results
 
 The rules got all five fields right in **3 of 30** test proposals and **2 of 30** holdout proposals.
-Applying every draft without review would have written wrong data in **28 of 34** cases. The 34 are the 30 expected-proposal cases plus 4 instructions that were not recognised; the count runs on a copy and nothing is executed.
+Applying every draft without review would have left a wrong or incomplete record in **28 of 34** cases, mostly because the draft missed a field. The 34 are the 30 expected-proposal cases plus 4 instructions that were not recognised; the count runs on a copy and nothing is executed.
 In short: the rules rarely fill every field, and nothing reaches the record without approval of the current version.
 The simulated reviewer uses the answer key, making this a simulation of perfect control, not a measure of human accuracy.
 
@@ -101,7 +101,7 @@ The separate holdout was hidden before measurement.
 | What | Test set | Hidden holdout | Reproduce |
 |---|---:|---:|---|
 | All five fields right | 3 / 30 | 2 / 30 | `make eval`, `make eval-holdout` |
-| Wrong writes if every draft were applied | 28 of 34 | 28 of 32 | same |
+| Wrong or incomplete records if every draft were applied | 28 of 34 | 28 of 32 | same |
 | Wrong writes after the simulated, ideal review | 0 | 0 | same |
 | Changes without approval (with the simulated reviewer) | 0 | 0 | same |
 

@@ -2,6 +2,8 @@
 
 Measured on WSL2 Linux, Python 3.12.3, on 4 December 2026, on synthetic cases. The rules author could see the test set; the holdout was hidden before measurement. See [metric definitions](architecture.md) and [holdout methodology](holdout.md).
 
+"Wrong writes" compares the whole record after the write with the expected one, so it also counts incomplete updates, where a field the draft missed kept its old value.
+
 ## Test set
 
 | What | Value | Reproduce |
