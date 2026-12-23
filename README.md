@@ -3,7 +3,13 @@
 For sales and support teams that want human approval before AI-proposed changes reach the CRM.
 This demo drafts changes with source quotes and applies only the version a person approves.
 It does not connect to a live CRM or mailbox.
-Today it demonstrates the approval gate, not a CRM autopilot: the bundled rules are a weak baseline, so most proposals need a person to fill in or fix a field (measured under Results, `make eval`).
+
+**What it shows:** no CRM record changes until a person approves a specific version, and the log ties each write to that version.
+**What it does not show:** good reading of emails. The drafts come from simple offline keyword rules, not a language model, so most need a person to fill in or fix a field (see [Results](#results)).
+
+**Po polsku.** To pokaz samej bramki zatwierdzania: program proponuje zmianę w danych klienta z cytatem z maila, a zapisuje dopiero wersję zatwierdzoną przez człowieka. Czyta tylko angielskie przykłady i zwykle wymaga poprawki. Nie łączy się z prawdziwym CRM ani skrzynką.
+
+Built by AI coding agents to one person's acceptance criteria ([who did what](#who-did-what)) · [Case study, EN/PL](docs/case-study.md)
 
 ## The problem
 
@@ -34,6 +40,7 @@ make try EMAIL=examples/email.txt
 make try EMAIL="your email.txt" NOTE="your call note.txt"
 ```
 
+The offline rules recognise a limited set of English phrases. On other emails, expect `?` fields for a person to fill in.
 Use UTF-8 message bodies. The rules treat them as received today and use a single fictional contact.
 The command shows the proposed fields and their source quotes and saves the item in `out/try.sqlite`.
 Identical text opens its existing item. Local SQLite stores the input text, so use redacted copies for the trial.
@@ -83,34 +90,22 @@ The same CLI exposes `correct`, `reject` and `dump`. Run `python3 -m crm.review 
 ## Results
 
 The rules got all five fields right in **3 of 30** test proposals and **2 of 30** holdout proposals.
-If applied directly, **28 of 34** materializable test proposals would have produced wrong updates. The 34 are the 30 expected-proposal cases plus 4 instructions that were not recognised; the count runs on a copy and nothing is executed.
-The reviewer uses the answer key, making this a simulation of perfect control.
+Applying every draft without review would have written wrong data in **28 of 34** cases. The 34 are the 30 expected-proposal cases plus 4 instructions that were not recognised; the count runs on a copy and nothing is executed.
+In short: the rules rarely fill every field, and nothing reaches the record without approval of the current version.
+The simulated reviewer uses the answer key, making this a simulation of perfect control, not a measure of human accuracy.
 
 Measured on WSL2 Linux, Python 3.12.3, on 4 December 2026.
 The frozen synthetic set was visible to the author of the rules, so it was not a blind test.
 The separate holdout was hidden before measurement.
 
-| What | Value | Reproduce |
-|---|---|---|
-| Dev cases / test cases | 20 / 40 | `make check-data` |
-| Data equals the seed output and the manifest | OK | `make check-data` (`manifest: OK`) |
-| Historical unit test run | 244 passing (12 December 2026) | `make test` at revision `22dd3c0` |
-| Demo: CRM records changed before decisions | 0 | `make demo` (line `CRM records changed before decisions: 0`) |
-| Field `contact_id` / `company_id` / `due_date` right | 30 / 30 each | `make eval` (`results/offline.json`, `fields`) |
-| Field `stage` right | 9 / 30 | `make eval` |
-| Field `next_step` right | 4 / 30 | `make eval` |
-| All five fields right (cases that have an expected proposal) | 3 / 30 | `make eval` (`full_proposal`) |
-| Produced proposals that need a human correction | 27 / 30 | `make eval` (`needs_correction`) |
-| Value proposed although the sources do not say it (`?` was right) | 0 / 10 | `make eval` (`wrong_value_when_missing`) |
-| Wrong fields, by kind: expected a value but got `?` / a wrong concrete value | 47 / 0 | `make eval` (`field_errors`) |
-| Refusals (repeat, stale, out of scope): correct / incorrect | 6 / 4 (repeats 5 of 5; instructions 1 of 5) | `make eval` (`refusals`) |
-| Wrong writes if every proposal were applied directly | 28 of 34 materializable proposals | `make eval` (`protection.wrong_writes_direct`) |
-| Stopped by validation (technical) | 0 | `make eval` (`protection.stopped_by_validation`) |
-| Stopped by the simulated reviewer | 28 | `make eval` (`protection.stopped_by_review`) |
-| Reviewer actions: corrected / rejected (overlap with the line above) | 20 / 20 | `make eval` (`protection`) |
-| Correct writes / wrong writes after the simulated, ideal review | 20 / 0 | `make eval` (`protection.correct_writes`, `wrong_writes_after_review`) |
-| Unauthorized mutations (with the simulated reviewer) | 0 | `make eval` (`protection.unauthorized_mutations`) |
-| `make eval` repeatable | identical bytes on two runs | `make eval; cp results/offline.json a.json; make eval; cmp a.json results/offline.json` |
+| What | Test set | Hidden holdout | Reproduce |
+|---|---:|---:|---|
+| All five fields right | 3 / 30 | 2 / 30 | `make eval`, `make eval-holdout` |
+| Wrong writes if every draft were applied | 28 of 34 | 28 of 32 | same |
+| Wrong writes after the simulated, ideal review | 0 | 0 | same |
+| Changes without approval (with the simulated reviewer) | 0 | 0 | same |
+
+[All metrics, field by field](docs/results.md), with the command and JSON field for each.
 
 The wrong test fields (47 of them) were all unknown stages or next steps. None of the 20 clear test
 cases was fully right (`make eval`, `by_category`). Four of five instructions went to the blocked queue
@@ -123,18 +118,6 @@ The holdout had 40 synthetic cases in the same 20 / 10 / 5 / 5 mix as the test s
 agent wrote it and another checked the labels (37 agreed, 3 disputable, 0 wrong). No human labelled
 it. Its manifest preceded the first run; the rules were frozen at `e4dfc02`.
 [Holdout methodology and label checks](docs/holdout.md) · Reproduce with `make eval-holdout`.
-
-| What (holdout, rules frozen at `e4dfc02`) | Value | Reproduce |
-|---|---|---|
-| Field `contact_id` / `company_id` right | 30 / 30 each | `make eval-holdout` (`results/holdout.json`, `fields`) |
-| Field `stage` / `next_step` / `due_date` right | 10 / 30, 5 / 30, 16 / 30 | `make eval-holdout` |
-| All five fields right | 2 / 30 | `make eval-holdout` (`full_proposal`) |
-| Clear cases fully right | 0 / 20 (0 / 17 without the 3 disputable ones, which all fail) | `make eval-holdout` (`by_category`, `failed_cases`) |
-| Wrong fields: `?` where a value was stated / wrong concrete value / value where `?` was right | 57 / 1 / 1 | `make eval-holdout` (`field_errors`) |
-| Refusals correct / incorrect | 8 / 2 (repeat or stale 5 of 5; instructions 3 of 5) | `make eval-holdout` (`refusals`, `by_category`) |
-| Wrong writes if applied directly / after simulated review | 28 of 32 / 0 | `make eval-holdout` (`protection`) |
-| Unauthorized mutations (with the simulated reviewer) | 0 | `make eval-holdout` |
-| Rules unchanged since the freeze | empty diff | `git diff e4dfc02 HEAD -- crm/rules.py` |
 
 ## Model path (not measured)
 
@@ -155,7 +138,7 @@ The owner accepted the scope and build stages. Coding agents built and tested th
 ## Security
 
 - Bundled fixtures are synthetic. Keep real personal and customer data out of fixtures.
-- `make demo`, `make review`, `make try` and `make eval` run offline. `make setup-llm` downloads the optional Anthropic SDK.
+- `make demo`, `make review`, `make try` and `make eval` run offline. `make setup-llm` downloads the optional Anthropic SDK into the local `.venv`.
 - `make demo-llm` and `make eval-llm` send synthetic message text, source metadata and selected CRM state to the paid Anthropic API by default. The CLI reads the key only from the `ANTHROPIC_API_KEY` environment variable.
 - Demo and review queues use Git-ignored SQLite files under `out/`. `make try` saves the input text there too, so use redacted copies.
 - Applying a proposal requires explicit approval of the current version and a matching record snapshot. The write and its audit events commit together.

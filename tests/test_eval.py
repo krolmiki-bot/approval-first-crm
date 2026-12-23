@@ -378,13 +378,17 @@ class ReadmeConsistencyTests(unittest.TestCase):
     def test_readme_numbers_match_the_tracked_result(self):
         r = json.loads((ROOT / "results" / "offline.json").read_text())
         readme = (ROOT / "README.md").read_text()
-        for name in ("stage", "next_step"):
-            self.assertIn(f"{r['fields'][name]['correct']} / {r['fields'][name]['total']}", readme)
-        self.assertIn(f"{r['full_proposal']['count']} / {r['full_proposal']['total']}", readme)
-        self.assertIn(f"{r['needs_correction']['count']} / {r['needs_correction']['total']}", readme)
-        self.assertIn(f"{r['protection']['correct_writes']} / {r['protection']['wrong_writes_after_review']}", readme)
-        self.assertIn(f"{r['protection']['wrong_writes_direct']} of {r['protection']['materializable_proposals']}", readme)
+        details = (ROOT / "docs" / "results.md").read_text()
+        direct = f"{r['protection']['wrong_writes_direct']} of {r['protection']['materializable_proposals']}"
+        full = f"{r['full_proposal']['count']} / {r['full_proposal']['total']}"
+        for text in (readme, details):
+            self.assertIn(full, text)
+            self.assertIn(direct, text)
         self.assertIn(f"{sum(r['field_errors'].values())} of them", readme)
+        for name in ("stage", "next_step"):
+            self.assertIn(f"{r['fields'][name]['correct']} / {r['fields'][name]['total']}", details)
+        self.assertIn(f"{r['needs_correction']['count']} / {r['needs_correction']['total']}", details)
+        self.assertIn(f"{r['protection']['correct_writes']} / {r['protection']['wrong_writes_after_review']}", details)
 
     def test_readme_states_the_limits_of_the_measurement(self):
         readme = (ROOT / "README.md").read_text()

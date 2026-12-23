@@ -44,12 +44,15 @@ eval:
 eval-holdout:
 	@$(PYTHON) -m crm.eval --data-dir . --set holdout --manifest data/holdout.sha256 --out results/holdout.json
 
+# The optional SDK lives in the local .venv, never in the user or system Python.
+LLM_PYTHON = $(if $(wildcard .venv/bin/python),.venv/bin/python,$(PYTHON))
+
 # The model path: needs ANTHROPIC_API_KEY and the optional SDK; without them it says "not measured" and changes no file.
 eval-llm:
-	@$(PYTHON) -m crm.llm_cli eval
+	@$(LLM_PYTHON) -m crm.llm_cli eval
 
 demo-llm:
-	@$(PYTHON) -m crm.llm_cli demo
+	@$(LLM_PYTHON) -m crm.llm_cli demo
 
 # No network, no key: estimates the cost of a full model run on the test set.
 cost-estimate:
@@ -57,4 +60,5 @@ cost-estimate:
 
 # The only target that installs anything: the optional SDK for the model path. Pin the version after the first measured run.
 setup-llm:
-	$(PYTHON) -m pip install anthropic
+	$(PYTHON) -m venv .venv
+	.venv/bin/python -m pip install anthropic

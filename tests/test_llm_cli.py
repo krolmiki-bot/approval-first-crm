@@ -239,6 +239,12 @@ class MakefileTests(unittest.TestCase):
         self.assertEqual(text.count("pip install"), 1)
         self.assertRegex(text, r"(?ms)^setup-llm:.*pip install anthropic")
 
+    def test_setup_llm_installs_only_into_the_local_venv(self):
+        text = (ROOT / "Makefile").read_text()
+        self.assertIn(".venv/bin/python -m pip install anthropic", text)
+        for target in ("eval", "demo"):
+            self.assertIn(f"$(LLM_PYTHON) -m crm.llm_cli {target}", text)
+
 
 if __name__ == "__main__":
     unittest.main()

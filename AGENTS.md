@@ -12,7 +12,7 @@ Instructions for coding agents (Claude Code, Codex) working in this repository.
 - `make eval` — quality and protection on the frozen test set (manifest checked first) -> `results/offline.json`, tracked; no times or paths in it, so a second run must give identical bytes
 - `make cost-estimate` — estimated cost of a full model run (no network, no key)
 - `make eval-llm`, `make demo-llm` — the model path; without `ANTHROPIC_API_KEY` they print `not measured`, call nothing and change no file; with a key they spend money (limit in `config/llm.json`), so never run them without an explicit go-ahead from the owner
-- `make setup-llm` — installs the optional `anthropic` SDK (the only target that installs anything)
+- `make setup-llm` — installs the optional `anthropic` SDK in the local `.venv` (the only target that installs anything)
 - `python3 -m crm.eval --data-dir DIR --set NAME [--manifest FILE] --out FILE` — evaluate any set laid out like `data/<set>/`; refuses (and writes nothing) when a manifest hash differs
 - `make generate` — rewrites `data/` from `config/crm.json`; only for deliberate data changes (see below)
 - `make setup` — prints that nothing needs installing
