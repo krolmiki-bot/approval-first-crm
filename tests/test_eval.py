@@ -401,6 +401,13 @@ class ReadmeConsistencyTests(unittest.TestCase):
                             (plain.replace(" of ", " z "), 1), (held_plain.replace(" of ", " z "), 1),
                             (f"{written} correct writes", 1), (f"{written} poprawnych zapisów", 1)):
             self.assertEqual(case.count(text), times, text)
+        for text in (f"has {r['cases']} synthetic cases, and in {rest} of them", f"hidden set of {h['cases']} cases",
+                     f"ma {r['cases']} zmyślonych przypadków, a w {rest} z nich", f"ukrytym zbiorze {h['cases']} przypadków",
+                     "0 wrong ones and 0 changes without approval", "then 0 wrong writes and 0 without approval",
+                     "0 błędnych i 0 zmian bez zgody", "potem 0 błędnych zapisów i 0 bez zgody"):
+            self.assertIn(text, case)
+        for label in ("Wrong writes after the simulated, ideal review", "Changes without approval (with the simulated reviewer)"):
+            self.assertIn(f"| {label} | 0 | 0 |", readme)
         for result in (r, h):  # the zeros stated in README and the case study
             self.assertEqual(result["protection"]["wrong_writes_after_review"], 0)
             self.assertEqual(result["protection"]["unauthorized_mutations"], 0)
